@@ -2198,14 +2198,14 @@ async function handleRegisterSubmit() {
   const name = document.getElementById('reg-name').value.trim();
   const email = document.getElementById('reg-email').value.trim();
   const password = document.getElementById('reg-password').value.trim();
-  const vehicleModel = document.getElementById('reg-vehicle').value.trim();
-  const licensePlate = document.getElementById('reg-plate').value.trim();
-  const bloodGroup = document.getElementById('reg-blood').value;
+  const vehicleModel = document.getElementById('reg-vehicle') ? document.getElementById('reg-vehicle').value.trim() : '';
+  const licensePlate = document.getElementById('reg-plate') ? document.getElementById('reg-plate').value.trim() : '';
+  const bloodGroup = document.getElementById('reg-blood') ? document.getElementById('reg-blood').value : 'O-Positive (O+)';
   const errorEl = document.getElementById('reg-error-msg');
 
   errorEl.style.display = 'none';
 
-  if (!name || !email || !password || !vehicleModel || !licensePlate) {
+  if (!name || !email || !password) {
     errorEl.textContent = 'All fields are required.';
     errorEl.style.display = 'block';
     return;
@@ -2356,8 +2356,8 @@ function handleLogout() {
   document.getElementById('reg-name').value = '';
   document.getElementById('reg-email').value = '';
   document.getElementById('reg-password').value = '';
-  document.getElementById('reg-vehicle').value = '';
-  document.getElementById('reg-plate').value = '';
+  if (document.getElementById('reg-vehicle')) document.getElementById('reg-vehicle').value = '';
+  if (document.getElementById('reg-plate')) document.getElementById('reg-plate').value = '';
   
   expandDynamicIsland(`<i class="fa-solid fa-right-from-bracket" style="color:var(--color-orange)"></i> Logged Out`);
   speakText("Signed out of your profile.");

@@ -41,12 +41,20 @@ class LoginPage(BasePage):
     def navigate_to_register(self):
         self.click(self.GOTO_REGISTER_LINK)
 
-    def register(self, name, email, password, vehicle, plate, blood):
+    def register(self, name, email, password, vehicle=None, plate=None, blood=None):
         self.type(self.REG_NAME, name)
         self.type(self.REG_EMAIL, email)
         self.type(self.REG_PASSWORD, password)
-        self.type(self.REG_VEHICLE, vehicle)
-        self.type(self.REG_PLATE, plate)
-        # Select blood type option by sending keys
-        self.type(self.REG_BLOOD, blood)
+        try:
+            self.type(self.REG_VEHICLE, vehicle)
+        except:
+            pass
+        try:
+            self.type(self.REG_PLATE, plate)
+        except:
+            pass
+        try:
+            self.type(self.REG_BLOOD, blood)
+        except:
+            pass
         self.click(self.REG_SUBMIT)

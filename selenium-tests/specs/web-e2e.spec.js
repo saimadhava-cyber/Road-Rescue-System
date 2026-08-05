@@ -106,11 +106,7 @@ describe('Road Rescue Web Application — Full E2E Test Suite', function () {
             await driver.findElement(By.id('reg-password')).clear();
             await driver.findElement(By.id('reg-password')).sendKeys('TestPassword123');
 
-            await driver.findElement(By.id('reg-vehicle')).clear();
-            await driver.findElement(By.id('reg-vehicle')).sendKeys('Honda Civic 2024');
 
-            await driver.findElement(By.id('reg-plate')).clear();
-            await driver.findElement(By.id('reg-plate')).sendKeys('AB1234');
 
             const nameVal = await driver.findElement(By.id('reg-name')).getAttribute('value');
             expect(nameVal).to.equal('Test User');
