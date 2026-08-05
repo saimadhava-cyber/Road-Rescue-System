@@ -2121,6 +2121,35 @@ function showAuthScreen(screenName) {
   if (target) {
     target.classList.add('active');
   }
+  
+  // Reset login tabs to email mode when navigating to login
+  if (screenName === 'login') {
+    switchLoginTab('email');
+  }
+}
+
+function switchLoginTab(mode) {
+  const emailPanel  = document.getElementById('login-panel-email');
+  const otpPanel    = document.getElementById('login-panel-otp');
+  const tabEmail    = document.getElementById('tab-email-login');
+  const tabOtp      = document.getElementById('tab-otp-login');
+  if (!emailPanel || !otpPanel) return;
+  if (mode === 'email') {
+    emailPanel.style.display = 'flex';
+    otpPanel.style.display   = 'none';
+    tabEmail.style.background = 'var(--color-blue)';
+    tabEmail.style.color      = '#fff';
+    tabOtp.style.background   = 'transparent';
+    tabOtp.style.color        = 'var(--text-muted)';
+  } else {
+    emailPanel.style.display = 'none';
+    otpPanel.style.display   = 'flex';
+    tabOtp.style.background  = 'var(--color-blue)';
+    tabOtp.style.color       = '#fff';
+    tabEmail.style.background = 'transparent';
+    tabEmail.style.color      = 'var(--text-muted)';
+    resetOTPStep();
+  }
 }
 
 async function handleLoginSubmit() {
@@ -2194,19 +2223,123 @@ async function handleLoginSubmit() {
   }
 }
 
+// OTP helpers
+function resetOTPStep() {
+  const stepMobile = document.getElementById('otp-step-mobile');
+  const stepVerify = document.getElementById('otp-step-verify');
+  if (stepMobile) { stepMobile.style.display = 'flex'; }
+  if (stepVerify) { stepVerify.style.display = 'none'; }
+  const mobileInput = document.getElementById('login-mobile');
+  const otpInput    = document.getElementById('login-otp');
+  if (mobileInput) mobileInput.value = '';
+  if (otpInput)    otpInput.value    = '';
+  const sendMsg   = document.getElementById('otp-send-msg');
+  const verifyMsg = document.getElementById('otp-verify-msg');
+  if (sendMsg)   { sendMsg.style.display = 'none';   sendMsg.textContent = ''; }
+  if (verifyMsg) { verifyMsg.style.display = 'none'; verifyMsg.textContent = ''; }
+}
+
+async function handleSendOTP() {
+  const mobile  = (document.getElementById('login-mobile')?.value || '').trim();
+  const msgEl   = document.getElementById('otp-send-msg');
+  msgEl.style.display = 'none';
+
+  if (!mobile) {
+    msgEl.textContent    = 'Please enter your mobile number.';
+    msgEl.style.color    = 'var(--color-red)';
+    msgEl.style.display  = 'block';
+    return;
+  }
+
+  const btn = document.getElementById('btn-send-otp');
+  btn.disabled    = true;
+  btn.textContent = 'Sending...';
+
+  try {
+    const res  = await fetch(`${CONFIG.apiBase}/otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mobileNumber: mobile })
+    });
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error || 'Failed to send OTP.');
+
+    // Show OTP in Dynamic Island for demo (since no real SMS)
+    expandDynamicIsland(`<i class="fa-solid fa-key" style="color:var(--color-blue)"></i> OTP: <b style="color:#fff;letter-spacing:0.15rem">${data.otp}</b>`);
+    speakText(`Your OTP is ${data.otp.split('').join(' ')}. Valid for 5 minutes.`);
+
+    // Advance to verify step
+    document.getElementById('otp-step-mobile').style.display = 'none';
+    document.getElementById('otp-step-verify').style.display = 'flex';
+
+  } catch (err) {
+    msgEl.textContent   = err.message;
+    msgEl.style.color   = 'var(--color-red)';
+    msgEl.style.display = 'block';
+  } finally {
+    btn.disabled    = false;
+    btn.innerHTML   = '<i class="fa-solid fa-paper-plane"></i> Send OTP';
+  }
+}
+
+async function handleVerifyOTP() {
+  const mobile    = (document.getElementById('login-mobile')?.value || '').trim();
+  const otp       = (document.getElementById('login-otp')?.value   || '').trim();
+  const msgEl     = document.getElementById('otp-verify-msg');
+  msgEl.style.display = 'none';
+
+  if (!otp || otp.length !== 6) {
+    msgEl.textContent   = 'Please enter the 6-digit OTP.';
+    msgEl.style.color   = 'var(--color-red)';
+    msgEl.style.display = 'block';
+    return;
+  }
+
+  const btn = document.getElementById('btn-verify-otp');
+  btn.disabled    = true;
+  btn.textContent = 'Verifying...';
+
+  try {
+    const res  = await fetch(`${CONFIG.apiBase}/otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mobileNumber: mobile, otp })
+    });
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error || 'OTP verification failed.');
+
+    const user = data;
+    localStorage.setItem('road_rescue_user', JSON.stringify(user));
+    localStorage.setItem('has_registered', 'true');
+    state.currentUser = user;
+    updateUIForAuthenticatedUser(user);
+
+  } catch (err) {
+    msgEl.textContent   = err.message;
+    msgEl.style.color   = 'var(--color-red)';
+    msgEl.style.display = 'block';
+  } finally {
+    btn.disabled  = false;
+    btn.innerHTML = '<i class="fa-solid fa-shield-check"></i> Verify &amp; Sign In';
+  }
+}
+
 async function handleRegisterSubmit() {
-  const name = document.getElementById('reg-name').value.trim();
-  const email = document.getElementById('reg-email').value.trim();
+  const name     = document.getElementById('reg-name').value.trim();
+  const email    = document.getElementById('reg-email').value.trim();
   const password = document.getElementById('reg-password').value.trim();
-  const vehicleModel = document.getElementById('reg-vehicle') ? document.getElementById('reg-vehicle').value.trim() : '';
-  const licensePlate = document.getElementById('reg-plate') ? document.getElementById('reg-plate').value.trim() : '';
-  const bloodGroup = document.getElementById('reg-blood') ? document.getElementById('reg-blood').value : 'O-Positive (O+)';
+  const mobile   = document.getElementById('reg-mobile') ? document.getElementById('reg-mobile').value.trim() : '';
+  const vehicleModel  = document.getElementById('reg-vehicle') ? document.getElementById('reg-vehicle').value.trim() : '';
+  const licensePlate  = document.getElementById('reg-plate')   ? document.getElementById('reg-plate').value.trim()   : '';
+  const bloodGroup    = document.getElementById('reg-blood')   ? document.getElementById('reg-blood').value           : 'O-Positive (O+)';
   const errorEl = document.getElementById('reg-error-msg');
 
   errorEl.style.display = 'none';
 
-  if (!name || !email || !password) {
-    errorEl.textContent = 'All fields are required.';
+  if (!name || !email || !password || !mobile) {
+    errorEl.textContent  = 'Name, email, password and mobile are required.';
     errorEl.style.display = 'block';
     return;
   }
@@ -2215,6 +2348,7 @@ async function handleRegisterSubmit() {
     name,
     email,
     password,
+    mobileNumber: mobile,
     vehicleModel,
     licensePlate,
     bloodGroup,
@@ -2351,13 +2485,15 @@ function handleLogout() {
   state.currentUser = null;
   
   // Reset fields
-  document.getElementById('login-email').value = '';
+  document.getElementById('login-email').value    = '';
   document.getElementById('login-password').value = '';
-  document.getElementById('reg-name').value = '';
-  document.getElementById('reg-email').value = '';
-  document.getElementById('reg-password').value = '';
+  document.getElementById('reg-name').value       = '';
+  document.getElementById('reg-email').value      = '';
+  document.getElementById('reg-password').value   = '';
+  if (document.getElementById('reg-mobile'))  document.getElementById('reg-mobile').value  = '';
   if (document.getElementById('reg-vehicle')) document.getElementById('reg-vehicle').value = '';
-  if (document.getElementById('reg-plate')) document.getElementById('reg-plate').value = '';
+  if (document.getElementById('reg-plate'))   document.getElementById('reg-plate').value   = '';
+  resetOTPStep();
   
   expandDynamicIsland(`<i class="fa-solid fa-right-from-bracket" style="color:var(--color-orange)"></i> Logged Out`);
   speakText("Signed out of your profile.");

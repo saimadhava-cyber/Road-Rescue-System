@@ -49,7 +49,7 @@
       <div class="phone-content">
         
         <!-- LOGIN SCREEN -->
-        <div class="screen" id="screen-login" style="padding-top: 3rem; justify-content: center; align-items: stretch; gap: 1.25rem; z-index: 180; background: #020617;">
+        <div class="screen" id="screen-login" style="padding-top: 2rem; justify-content: center; align-items: stretch; gap: 1rem; z-index: 180; background: #020617;">
           <!-- Left Panel: Branding -->
           <div class="auth-left-panel" style="text-align: center;">
             <div style="display: inline-flex; width: 55px; height: 55px; border-radius: 18px; background: rgba(244, 63, 94, 0.1); border: 1.5px solid rgba(244, 63, 94, 0.2); align-items: center; justify-content: center; margin-bottom: 1rem; box-shadow: 0 0 15px var(--color-red-glow);">
@@ -59,9 +59,21 @@
             <p style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.25rem;">Real-time Accident Detection & Safety</p>
           </div>
 
+          <!-- Login Mode Tabs -->
+          <div style="display: flex; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-color); padding: 3px; gap: 3px;">
+            <button id="tab-email-login" onclick="switchLoginTab('email')" style="flex:1; padding: 0.45rem 0; border-radius: 9px; border: none; font-size: 0.72rem; font-weight: 700; cursor: pointer; background: var(--color-blue); color: #fff; transition: all 0.2s;">
+              <i class="fa-solid fa-envelope"></i> Email
+            </button>
+            <button id="tab-otp-login" onclick="switchLoginTab('otp')" style="flex:1; padding: 0.45rem 0; border-radius: 9px; border: none; font-size: 0.72rem; font-weight: 700; cursor: pointer; background: transparent; color: var(--text-muted); transition: all 0.2s;">
+              <i class="fa-solid fa-mobile-screen"></i> Mobile OTP
+            </button>
+          </div>
+
           <!-- Right Panel: Form Fields and Buttons -->
           <div class="auth-right-panel" style="display: flex; flex-direction: column; gap: 0.8rem; width: 100%;">
-            <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.5rem;">
+
+            <!-- EMAIL LOGIN PANEL -->
+            <div id="login-panel-email" style="display: flex; flex-direction: column; gap: 0.75rem;">
               <div class="form-field" style="margin-bottom: 0;">
                 <label>Email Address</label>
                 <div style="position: relative;">
@@ -77,11 +89,50 @@
                 </div>
               </div>
               <div id="login-error-msg" style="color: var(--color-red); font-size: 0.7rem; text-align: center; display: none;">Invalid email or password.</div>
+              <button class="btn btn-primary" id="btn-login-submit" style="border-radius: 14px; padding: 0.8rem; font-weight: 700; width: 100%; box-shadow: 0 4px 12px var(--color-blue-glow);">
+                <i class="fa-solid fa-right-to-bracket"></i> Sign In
+              </button>
             </div>
 
-            <button class="btn btn-primary" id="btn-login-submit" style="border-radius: 14px; padding: 0.8rem; font-weight: 700; width: 100%; box-shadow: 0 4px 12px var(--color-blue-glow);">
-              <i class="fa-solid fa-right-to-bracket"></i> Sign In
-            </button>
+            <!-- MOBILE OTP LOGIN PANEL -->
+            <div id="login-panel-otp" style="display: none; flex-direction: column; gap: 0.75rem;">
+              <!-- Step 1: Enter mobile -->
+              <div id="otp-step-mobile" style="display: flex; flex-direction: column; gap: 0.65rem;">
+                <div class="form-field" style="margin-bottom: 0;">
+                  <label>Mobile Number</label>
+                  <div style="position: relative;">
+                    <i class="fa-solid fa-mobile-screen" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.8rem;"></i>
+                    <input type="tel" id="login-mobile" placeholder="+91 98765 43210" style="padding-left: 36px;" maxlength="15">
+                  </div>
+                </div>
+                <div id="otp-send-msg" style="font-size: 0.7rem; text-align: center; display: none;"></div>
+                <button class="btn btn-primary" id="btn-send-otp" onclick="handleSendOTP()" style="border-radius: 14px; padding: 0.75rem; font-weight: 700; width: 100%; box-shadow: 0 4px 12px rgba(99,102,241,0.35);">
+                  <i class="fa-solid fa-paper-plane"></i> Send OTP
+                </button>
+              </div>
+              <!-- Step 2: Enter OTP -->
+              <div id="otp-step-verify" style="display: none; flex-direction: column; gap: 0.65rem;">
+                <div style="text-align:center; font-size:0.72rem; color: var(--text-muted); padding: 0.5rem 0.75rem; background: rgba(99,102,241,0.08); border-radius: 10px; border: 1px solid rgba(99,102,241,0.2);">
+                  <i class="fa-solid fa-circle-info" style="color: var(--color-blue);"></i> OTP displayed in the notch above
+                </div>
+                <div class="form-field" style="margin-bottom: 0;">
+                  <label>Enter 6-digit OTP</label>
+                  <div style="position: relative;">
+                    <i class="fa-solid fa-key" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.8rem;"></i>
+                    <input type="text" id="login-otp" placeholder="_ _ _ _ _ _" style="padding-left: 36px; letter-spacing: 0.3rem; font-weight: 700; text-align: center;" maxlength="6">
+                  </div>
+                </div>
+                <div id="otp-verify-msg" style="font-size: 0.7rem; text-align: center; display: none;"></div>
+                <div style="display: flex; gap: 0.5rem;">
+                  <button class="btn btn-outline" onclick="resetOTPStep()" style="flex:1; border-radius: 12px; padding: 0.75rem; font-size: 0.78rem; font-weight: 600;">
+                    <i class="fa-solid fa-arrow-left"></i> Back
+                  </button>
+                  <button class="btn btn-primary" id="btn-verify-otp" onclick="handleVerifyOTP()" style="flex:2; border-radius: 12px; padding: 0.75rem; font-weight: 700; box-shadow: 0 4px 12px var(--color-blue-glow);">
+                    <i class="fa-solid fa-shield-check"></i> Verify & Sign In
+                  </button>
+                </div>
+              </div>
+            </div>
 
             <div style="text-align: center; font-size: 0.75rem;">
               <span style="color: var(--text-muted);">Don't have an account? </span>
@@ -118,6 +169,13 @@
               <div class="form-field" style="margin-bottom: 0;">
                 <label>Password</label>
                 <input type="password" id="reg-password" placeholder="••••••••">
+              </div>
+              <div class="form-field" style="margin-bottom: 0;">
+                <label>Mobile Number</label>
+                <div style="position: relative;">
+                  <i class="fa-solid fa-mobile-screen" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.8rem;"></i>
+                  <input type="tel" id="reg-mobile" placeholder="+91 98765 43210" style="padding-left: 36px;" maxlength="15">
+                </div>
               </div>
 
               <div id="reg-error-msg" style="color: var(--color-red); font-size: 0.7rem; text-align: center; display: none;">All fields are required.</div>

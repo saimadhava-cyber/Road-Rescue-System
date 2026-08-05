@@ -47,6 +47,7 @@ const localUsers = [
     name: 'Alex Rivera',
     email: 'alex@rescue.com',
     password: 'password123',
+    mobileNumber: '+919876543210',
     vehicleModel: 'Tesla Model Y (2023)',
     licensePlate: '8XYZ98',
     bloodGroup: 'O-Positive (O+)',
@@ -54,6 +55,9 @@ const localUsers = [
     conditions: 'Mild Asthma (Inhaler in glovebox)'
   }
 ];
+
+// In-memory OTP store: mobileNumber -> { otp, expiresAt }
+const otpStore = new Map();
 
 function findLocalUser(email, password) {
   return localUsers.find(
@@ -101,6 +105,7 @@ app.post('/api/login', async (req, res) => {
     id: data.id,
     name: data.name,
     email: data.email,
+    mobileNumber: data.mobile_number || data.mobileNumber || '',
     vehicleModel: data.vehicle_model || data.vehicleModel,
     licensePlate: data.license_plate || data.licensePlate,
     bloodGroup: data.blood_group || data.bloodGroup,
@@ -122,6 +127,7 @@ app.post('/api/register', async (req, res) => {
     name,
     email: email.toLowerCase(),
     password,
+    mobileNumber: req.body.mobileNumber || '',
     vehicleModel,
     licensePlate,
     bloodGroup: bloodGroup || 'O-Positive (O+)',
@@ -144,6 +150,7 @@ app.post('/api/register', async (req, res) => {
       name,
       email: email.toLowerCase(),
       password,
+      mobile_number: req.body.mobileNumber || '',
       vehicle_model: vehicleModel,
       license_plate: licensePlate,
       blood_group: bloodGroup || 'O-Positive (O+)',
@@ -172,12 +179,103 @@ app.post('/api/register', async (req, res) => {
     id: data.id,
     name: data.name,
     email: data.email,
+    mobileNumber: data.mobile_number || data.mobileNumber || '',
     vehicleModel: data.vehicle_model,
     licensePlate: data.license_plate,
     bloodGroup: data.blood_group,
     allergies: data.allergies,
     conditions: data.conditions
   });
+});
+
+// -------------------------------------------------------
+// OTP - Send
+// -------------------------------------------------------
+app.post('/api/otp/send', async (req, res) => {
+  const { mobileNumber } = req.body;
+  if (!mobileNumber) return res.status(400).json({ error: 'Mobile number is required.' });
+
+  // Look up user by mobile number (check local store + Supabase)
+  const normalised = mobileNumber.replace(/\s+/g, '');
+  let user = localUsers.find(u => u.mobileNumber && u.mobileNumber.replace(/\s+/g, '') === normalised);
+
+  if (!user) {
+    // Try Supabase
+    const { data: supaUser } = await supabase
+      .from('users')
+      .select('id,name,email,mobile_number')
+      .eq('mobile_number', normalised)
+      .maybeSingle();
+    if (supaUser) user = supaUser;
+  }
+
+  if (!user) {
+    return res.status(404).json({ error: 'No account found with this mobile number.' });
+  }
+
+  // Generate a 6-digit OTP
+  const otp = String(Math.floor(100000 + Math.random() * 900000));
+  const expiresAt = Date.now() + 5 * 60 * 1000; // 5 minutes
+  otpStore.set(normalised, { otp, expiresAt });
+
+  console.log(`[OTP] Generated for ${normalised}: ${otp} (expires at ${new Date(expiresAt).toISOString()})`);
+
+  // In a production app, send via Twilio/SMS here.
+  // For demo we return the OTP in the response so the frontend can display it.
+  res.json({ message: 'OTP sent successfully.', otp, mobile: normalised });
+});
+
+// -------------------------------------------------------
+// OTP - Verify
+// -------------------------------------------------------
+app.post('/api/otp/verify', async (req, res) => {
+  const { mobileNumber, otp } = req.body;
+  if (!mobileNumber || !otp) return res.status(400).json({ error: 'Mobile number and OTP are required.' });
+
+  const normalised = mobileNumber.replace(/\s+/g, '');
+  const stored = otpStore.get(normalised);
+
+  if (!stored) {
+    return res.status(401).json({ error: 'No OTP found. Please request a new one.' });
+  }
+  if (Date.now() > stored.expiresAt) {
+    otpStore.delete(normalised);
+    return res.status(401).json({ error: 'OTP has expired. Please request a new one.' });
+  }
+  if (stored.otp !== String(otp).trim()) {
+    return res.status(401).json({ error: 'Invalid OTP. Please try again.' });
+  }
+
+  // OTP is valid — clear it
+  otpStore.delete(normalised);
+
+  // Fetch the full user object
+  let user = localUsers.find(u => u.mobileNumber && u.mobileNumber.replace(/\s+/g, '') === normalised);
+
+  if (!user) {
+    const { data: supaUser } = await supabase
+      .from('users')
+      .select('*')
+      .eq('mobile_number', normalised)
+      .maybeSingle();
+    if (supaUser) {
+      user = {
+        id: supaUser.id,
+        name: supaUser.name,
+        email: supaUser.email,
+        mobileNumber: supaUser.mobile_number || '',
+        vehicleModel: supaUser.vehicle_model || '',
+        licensePlate: supaUser.license_plate || '',
+        bloodGroup: supaUser.blood_group || '',
+        allergies: supaUser.allergies || '',
+        conditions: supaUser.conditions || ''
+      };
+    }
+  }
+
+  if (!user) return res.status(404).json({ error: 'User not found.' });
+
+  res.json(safeUser(user));
 });
 
 // -------------------------------------------------------
