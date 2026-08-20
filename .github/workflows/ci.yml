@@ -7,6 +7,17 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+# Grant GITHUB_TOKEN the permissions needed for Pages deployment
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Only allow one Pages deployment at a time
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
 jobs:
   selenium:
     name: Selenium - Website Tests (300)
@@ -23,6 +34,11 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+
+      - name: Install Chrome for Selenium
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: 'stable'
 
       - name: Start Server
         run: |
@@ -56,6 +72,11 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+
+      - name: Install Chrome for Mobile Emulation
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: 'stable'
 
       - name: Start Server
         run: |
@@ -189,6 +210,7 @@ jobs:
         with:
           name: load-report
           path: Test Results/
+
   spring-boot:
     name: Spring Boot Build & Capture
     runs-on: ubuntu-latest
@@ -242,7 +264,6 @@ jobs:
         if: always()
         run: |
           if [ -f spring_pid.txt ]; then kill $(cat spring_pid.txt) || true; fi
-
 
   compile-report:
     name: Compile Master Report & Deploy
@@ -305,3 +326,29 @@ jobs:
         with:
           name: Master-Test-Reports
           path: Test-Results-Master/
+
+  # -------------------------------------------------
+  # GitHub Pages Deployment — deploys www/ folder
+  # -------------------------------------------------
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: [selenium, appium, unit-tests, validation, load-testing]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./www
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
