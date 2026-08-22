@@ -94,7 +94,7 @@
             </div>
 
             <!-- 🛠️ Admin Portal Card -->
-            <div onclick="window.location.href='admin.html#login'"
+            <div onclick="showAuthScreen('admin-auth')"
               style="flex: 1; background: rgba(30, 41, 59, 0.55); border: 1.5px solid rgba(239, 68, 68, 0.3); border-radius: 18px; padding: 1.4rem; cursor: pointer; transition: all 0.25 ease; box-shadow: 0 8px 24px rgba(0,0,0,0.4); display: flex; flex-direction: column; justify-content: space-between;"
               onmouseover="this.style.borderColor='var(--color-red)'; this.style.transform='translateY(-3px)';"
               onmouseout="this.style.borderColor='rgba(239, 68, 68, 0.3)'; this.style.transform='translateY(0)';">
@@ -314,6 +314,137 @@
               Already have an account?
               <a href="#" onclick="showAuthScreen('login')" style="color: var(--color-blue); font-weight: 600; text-decoration: none;">Sign In</a>
             </p>
+          </div>
+        </div>
+
+        <!-- ADMIN AUTHENTICATION SCREEN (INLINE SINGLE PAGE) -->
+        <div class="screen" id="screen-admin-auth"
+          style="padding-top: 1.5rem; justify-content: center; align-items: stretch; gap: 1rem; z-index: 180; background: #020617; overflow-y: auto;">
+          <!-- Top Switch Bar -->
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: -0.5rem;">
+            <button onclick="showAuthScreen('role-selection')"
+              style="background: none; border: none; color: var(--text-muted); font-size: 0.75rem; cursor: pointer; display: flex; align-items: center; gap: 0.3rem;">
+              <i class="fa-solid fa-arrow-left"></i> Change Portal
+            </button>
+            <span style="font-size: 0.68rem; color: var(--color-red); font-weight: 700;"><i
+                class="fa-solid fa-shield-halved"></i> Admin Portal</span>
+          </div>
+
+          <!-- Left Panel: Branding -->
+          <div class="auth-left-panel" style="text-align: center;">
+            <div
+              style="display: inline-flex; width: 50px; height: 50px; border-radius: 16px; background: rgba(239, 68, 68, 0.12); border: 1.5px solid rgba(239, 68, 68, 0.3); align-items: center; justify-content: center; margin-bottom: 0.6rem; box-shadow: 0 0 15px var(--color-red-glow);">
+              <i class="fa-solid fa-user-shield" style="color: var(--color-red); font-size: 1.4rem;"></i>
+            </div>
+            <h2
+              style="font-family: var(--font-family); font-weight: 800; font-size: 1.5rem; letter-spacing: 0.5px; background: linear-gradient(135deg, #fff 0%, #fca5a5 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+              ROAD RESCUE ADMIN</h2>
+            <p style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.15rem;">Emergency Operations & Dispatch Command</p>
+          </div>
+
+          <!-- Admin Mode Tabs -->
+          <div
+            style="display: flex; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-color); padding: 3px; gap: 3px;">
+            <button id="tab-admin-login-btn" onclick="switchAdminAuthTab('login')"
+              style="flex:1; padding: 0.45rem 0; border-radius: 9px; border: none; font-size: 0.72rem; font-weight: 700; cursor: pointer; background: var(--color-red); color: #fff; transition: all 0.2s;">
+              <i class="fa-solid fa-right-to-bracket"></i> Admin Login
+            </button>
+            <button id="tab-admin-reg-btn" onclick="switchAdminAuthTab('register')"
+              style="flex:1; padding: 0.45rem 0; border-radius: 9px; border: none; font-size: 0.72rem; font-weight: 700; cursor: pointer; background: transparent; color: var(--text-muted); transition: all 0.2s;">
+              <i class="fa-solid fa-user-plus"></i> Admin Sign Up
+            </button>
+          </div>
+
+          <!-- Admin Right Panel -->
+          <div class="auth-right-panel" style="display: flex; flex-direction: column; gap: 0.8rem; width: 100%;">
+            
+            <!-- ADMIN LOGIN PANEL -->
+            <div id="admin-panel-login" style="display: flex; flex-direction: column; gap: 0.75rem;">
+              <div class="form-field" style="margin-bottom: 0;">
+                <label>Work Email Address</label>
+                <div style="position: relative;">
+                  <i class="fa-solid fa-envelope"
+                    style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.8rem;"></i>
+                  <input type="email" id="admin-login-email" value="admin@rescue.com" placeholder="admin@rescue.com" style="padding-left: 36px;">
+                </div>
+              </div>
+              <div class="form-field" style="margin-bottom: 0;">
+                <label>Admin Password</label>
+                <div style="position: relative;">
+                  <i class="fa-solid fa-lock"
+                    style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.8rem;"></i>
+                  <input type="password" id="admin-login-password" value="admin123" placeholder="••••••••" style="padding-left: 36px;">
+                </div>
+              </div>
+              <div class="form-field" style="margin-bottom: 0;">
+                <label>Security Passcode</label>
+                <div style="position: relative;">
+                  <i class="fa-solid fa-key"
+                    style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.8rem;"></i>
+                  <input type="text" id="admin-login-passcode" value="ADMIN2026" placeholder="ADMIN2026" style="padding-left: 36px;">
+                </div>
+              </div>
+              <div id="admin-login-error"
+                style="color: var(--color-red); font-size: 0.7rem; text-align: center; display: none;"></div>
+              <button class="btn btn-primary" id="btn-admin-login-submit" onclick="handleAdminLoginSubmit()"
+                style="border-radius: 14px; padding: 0.8rem; font-weight: 700; width: 100%; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); box-shadow: 0 4px 12px rgba(239,68,68,0.35);">
+                <i class="fa-solid fa-user-shield"></i> Authenticate & Open Command Center
+              </button>
+            </div>
+
+            <!-- ADMIN REGISTER PANEL -->
+            <div id="admin-panel-register" style="display: none; flex-direction: column; gap: 0.75rem;">
+              <div class="form-field" style="margin-bottom: 0;">
+                <label>Full Name</label>
+                <input type="text" id="admin-reg-name" placeholder="Commander Sarah">
+              </div>
+              <div class="form-field" style="margin-bottom: 0;">
+                <label>Work Email Address</label>
+                <input type="email" id="admin-reg-email" placeholder="sarah@rescue.com">
+              </div>
+              <div class="form-field" style="margin-bottom: 0;">
+                <label>Password</label>
+                <input type="password" id="admin-reg-password" placeholder="••••••••">
+              </div>
+              <div class="form-field" style="margin-bottom: 0;">
+                <label>Security Passcode</label>
+                <input type="text" id="admin-reg-passcode" placeholder="ADMIN2026" value="ADMIN2026">
+              </div>
+              <div id="admin-reg-error"
+                style="color: var(--color-red); font-size: 0.7rem; text-align: center; display: none;"></div>
+              <button class="btn btn-primary" id="btn-admin-reg-submit" onclick="handleAdminRegSubmit()"
+                style="border-radius: 14px; padding: 0.8rem; font-weight: 700; width: 100%; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); box-shadow: 0 4px 12px rgba(239,68,68,0.35);">
+                <i class="fa-solid fa-shield-plus"></i> Create Admin Account
+              </button>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ADMIN DASHBOARD / COMMAND CENTER SCREEN -->
+        <div class="screen" id="screen-admin-dashboard"
+          style="padding-top: 1.5rem; justify-content: flex-start; align-items: stretch; gap: 1rem; z-index: 180; background: #020617; overflow-y: auto;">
+          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.8rem;">
+            <div>
+              <h2 style="font-size: 1.2rem; color: #fff; font-weight: 800; display: flex; align-items: center; gap: 0.5rem;">
+                <i class="fa-solid fa-shield-halved" style="color: var(--color-red);"></i> DISPATCH COMMAND CENTER
+              </h2>
+              <p style="font-size: 0.7rem; color: var(--text-muted);">Live Emergency Operations & User Shop Approvals</p>
+            </div>
+            <button onclick="handleAdminLogoutSubmit()" class="btn btn-outline" style="font-size: 0.7rem; padding: 0.4rem 0.7rem; border-color: rgba(239,68,68,0.4); color: #fca5a5;">
+              <i class="fa-solid fa-right-from-bracket"></i> Logout Admin
+            </button>
+          </div>
+
+          <!-- Pending User Shop Requests Section -->
+          <div class="dash-card" style="border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.04);">
+            <div class="dash-card-header" style="margin-bottom: 0.6rem;">
+              <div class="dash-card-title" style="color: #fff;"><i class="fa-solid fa-clock-rotate-left" style="color: var(--color-orange)"></i> Incoming Dispatch Requests</div>
+              <span class="badge" style="background: rgba(245,158,11,0.2); color: var(--color-orange); font-size: 0.68rem; padding: 2px 8px; border-radius: 999px;" id="admin-pending-count">0 Pending</span>
+            </div>
+            <div id="admin-dispatch-requests-list" style="display: flex; flex-direction: column; gap: 0.75rem;">
+              <!-- Populated dynamically -->
+            </div>
           </div>
         </div>
 
