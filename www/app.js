@@ -282,23 +282,39 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Start speech triggers check
   initVoiceAssistant();
   
-  // Initial page layout setup - always show role-selection screen first.
-  // Only skip if the user already has a valid stored session (auto-login).
-  const storedUser = localStorage.getItem('road_rescue_user');
-  if (storedUser) {
-    try {
-      const user = JSON.parse(storedUser);
-      state.currentUser = user;
-      updateUIForAuthenticatedUser(user);
-    } catch (e) {
-      console.error('Error parsing stored user:', e);
-      // Corrupted session – go back to portal selection
+  // Initial page layout setup & Client-Side Route Handler
+  const handleAppRoute = () => {
+    const hash = window.location.hash.replace('#', '').toLowerCase();
+    const storedUser = localStorage.getItem('road_rescue_user');
+
+    if (hash === 'user' || hash === 'login' || hash === 'register') {
+      if (storedUser) {
+        try {
+          const user = JSON.parse(storedUser);
+          state.currentUser = user;
+          updateUIForAuthenticatedUser(user);
+        } catch (e) {
+          showAuthScreen('login');
+        }
+      } else {
+        showAuthScreen(hash === 'register' ? 'register' : 'login');
+      }
+    } else {
+      // Default: Portal Selection Landing Screen
+      if (storedUser) {
+        try {
+          const user = JSON.parse(storedUser);
+          state.currentUser = user;
+          updateUIForAuthenticatedUser(user);
+          return;
+        } catch (e) {}
+      }
       showAuthScreen('role-selection');
     }
-  } else {
-    // Always start at the portal / role selection landing screen
-    showAuthScreen('role-selection');
-  }
+  };
+
+  handleAppRoute();
+  window.addEventListener('hashchange', handleAppRoute);
 });
 
 // Sync clock in Status Bar
@@ -2173,6 +2189,17 @@ function showAuthScreen(screenName) {
   // Reset login tabs to email mode when navigating to login
   if (screenName === 'login') {
     switchLoginTab('email');
+  }
+
+  // Sync hash route without infinite loops
+  if (screenName === 'role-selection') {
+    if (window.location.hash && window.location.hash !== '#' && window.location.hash !== '#select') {
+      history.replaceState(null, '', window.location.pathname);
+    }
+  } else if (screenName === 'login' || screenName === 'register') {
+    if (window.location.hash !== `#${screenName}` && window.location.hash !== '#user') {
+      history.replaceState(null, '', `#${screenName}`);
+    }
   }
 }
 

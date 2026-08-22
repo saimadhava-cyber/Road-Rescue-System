@@ -1923,3 +1923,10 @@ input:checked + .slider:before {
     padding: 1rem !important;
   }
 }
+
+@media (max-width: 640px) {
+  .portal-cards-wrapper {
+    flex-direction: column !important;
+  }
+}
+

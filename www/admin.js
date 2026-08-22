@@ -9,6 +9,18 @@ const API_BASE = window.location.origin.includes('localhost')
 document.addEventListener('DOMContentLoaded', () => {
   checkAdminSession();
 
+  const handleRoute = () => {
+    const hash = window.location.hash.replace('#', '');
+    if (hash === 'register') {
+      switchTab('register');
+    } else if (hash === 'login') {
+      switchTab('login');
+    }
+  };
+
+  handleRoute();
+  window.addEventListener('hashchange', handleRoute);
+
   const logoutBtn = document.getElementById('adminLogoutBtn');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', handleAdminLogout);
