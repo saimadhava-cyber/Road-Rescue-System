@@ -286,8 +286,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   const handleAppRoute = () => {
     const hash = window.location.hash.replace('#', '').toLowerCase();
     const storedUser = localStorage.getItem('road_rescue_user');
+    const storedAdmin = localStorage.getItem('road_rescue_admin_session');
 
-    if (hash === 'user' || hash === 'login' || hash === 'register') {
+    if (hash === 'admin' || hash === 'admin-auth' || hash === 'admin-login' || hash === 'admin-register') {
+      showAuthScreen('admin-auth');
+      if (hash.includes('register')) {
+        switchAdminAuthTab('register');
+      } else {
+        switchAdminAuthTab('login');
+      }
+    } else if (hash === 'admin-dashboard') {
+      if (storedAdmin) {
+        showAuthScreen('admin-dashboard');
+        renderAdminDispatchRequests();
+      } else {
+        showAuthScreen('admin-auth');
+      }
+    } else if (hash === 'user' || hash === 'login' || hash === 'register') {
       if (storedUser) {
         try {
           const user = JSON.parse(storedUser);
@@ -301,14 +316,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     } else {
       // Default: Portal Selection Landing Screen
-      if (storedUser) {
-        try {
-          const user = JSON.parse(storedUser);
-          state.currentUser = user;
-          updateUIForAuthenticatedUser(user);
-          return;
-        } catch (e) {}
-      }
       showAuthScreen('role-selection');
     }
   };
@@ -1008,6 +1015,7 @@ function showEmergencyTrackingOverlay(inc) {
   
   renderDispatchStepsDOM(inc.status);
   
+  overlay.style.display = 'block';
   overlay.classList.add('active');
   
   // Expand Notch with Status
@@ -1145,7 +1153,11 @@ async function cancelRescueRequest() {
     state.activeSOS = null;
   }
   
-  document.getElementById('dispatch-progress-overlay').classList.remove('active');
+  const overlay = document.getElementById('dispatch-progress-overlay');
+  if (overlay) {
+    overlay.classList.remove('active');
+    overlay.style.display = 'none';
+  }
   collapseDynamicIsland();
   
   await syncData();
@@ -1410,6 +1422,7 @@ function showRoadsideTrackingOverlay(req) {
   
   renderRoadsideStepsDOM(req.status);
   
+  overlay.style.display = 'block';
   overlay.classList.add('active');
 }
 
@@ -2200,6 +2213,14 @@ function showAuthScreen(screenName) {
     if (window.location.hash !== `#${screenName}` && window.location.hash !== '#user') {
       history.replaceState(null, '', `#${screenName}`);
     }
+  } else if (screenName === 'admin-auth') {
+    if (window.location.hash !== '#admin-auth' && window.location.hash !== '#admin') {
+      history.replaceState(null, '', '#admin-auth');
+    }
+  } else if (screenName === 'admin-dashboard') {
+    if (window.location.hash !== '#admin-dashboard') {
+      history.replaceState(null, '', '#admin-dashboard');
+    }
   }
 }
 
@@ -2605,5 +2626,210 @@ function toggleSimulatorCollapse() {
   } else {
     content.style.display = 'none';
     chevron.style.transform = 'rotate(0deg)';
+  }
+}
+
+// -------------------------------------------------------------
+// Admin Portal Inline Handlers
+// -------------------------------------------------------------
+function switchAdminAuthTab(mode) {
+  const loginPanel = document.getElementById('admin-panel-login');
+  const regPanel = document.getElementById('admin-panel-register');
+  const loginBtn = document.getElementById('tab-admin-login-btn');
+  const regBtn = document.getElementById('tab-admin-reg-btn');
+  const errLogin = document.getElementById('admin-login-error');
+  const errReg = document.getElementById('admin-reg-error');
+
+  if (errLogin) errLogin.style.display = 'none';
+  if (errReg) errReg.style.display = 'none';
+
+  if (mode === 'login') {
+    loginPanel.style.display = 'flex';
+    regPanel.style.display = 'none';
+    loginBtn.style.background = 'var(--color-red)';
+    loginBtn.style.color = '#fff';
+    regBtn.style.background = 'transparent';
+    regBtn.style.color = 'var(--text-muted)';
+  } else {
+    loginPanel.style.display = 'none';
+    regPanel.style.display = 'flex';
+    loginBtn.style.background = 'transparent';
+    loginBtn.style.color = 'var(--text-muted)';
+    regBtn.style.background = 'var(--color-red)';
+    regBtn.style.color = '#fff';
+  }
+}
+
+function handleAdminLoginSubmit() {
+  const email = (document.getElementById('admin-login-email')?.value || '').trim();
+  const password = (document.getElementById('admin-login-password')?.value || '').trim();
+  const errorEl = document.getElementById('admin-login-error');
+
+  if (errorEl) {
+    errorEl.style.color = 'var(--color-red)';
+    errorEl.style.display = 'none';
+  }
+
+  if (!email || !password) {
+    if (errorEl) {
+      errorEl.textContent = 'Invalid email or password.';
+      errorEl.style.display = 'block';
+    }
+    return;
+  }
+
+  let localAdmins = [];
+  try {
+    const stored = localStorage.getItem('road_rescue_registered_admins');
+    if (stored) localAdmins = JSON.parse(stored);
+  } catch (err) {}
+
+  const matchedAdmin = localAdmins.find(a => a.email.toLowerCase() === email.toLowerCase() && a.password === password);
+
+  if (matchedAdmin) {
+    const adminUser = { name: matchedAdmin.name, email: matchedAdmin.email, role: 'Emergency Dispatcher' };
+    localStorage.setItem('road_rescue_admin_session', JSON.stringify(adminUser));
+    showAuthScreen('admin-dashboard');
+    renderAdminDispatchRequests();
+  } else {
+    if (errorEl) {
+      errorEl.textContent = 'Invalid email or password.';
+      errorEl.style.display = 'block';
+    }
+  }
+}
+
+function handleAdminRegSubmit() {
+  const name = (document.getElementById('admin-reg-name')?.value || '').trim();
+  const email = (document.getElementById('admin-reg-email')?.value || '').trim();
+  const mobileNumber = (document.getElementById('admin-reg-mobile')?.value || '').trim();
+  const password = (document.getElementById('admin-reg-password')?.value || '').trim();
+  const confirmPassword = (document.getElementById('admin-reg-confirm-password')?.value || '').trim();
+  const errorEl = document.getElementById('admin-reg-error');
+
+  if (errorEl) {
+    errorEl.style.color = 'var(--color-red)';
+    errorEl.style.display = 'none';
+  }
+
+  if (!name || !email || !mobileNumber || !password || !confirmPassword) {
+    if (errorEl) {
+      errorEl.textContent = 'Please fill in all required fields.';
+      errorEl.style.display = 'block';
+    }
+    return;
+  }
+
+  if (password !== confirmPassword) {
+    if (errorEl) {
+      errorEl.textContent = 'Passwords do not match.';
+      errorEl.style.display = 'block';
+    }
+    return;
+  }
+
+  let localAdmins = [];
+  try {
+    const stored = localStorage.getItem('road_rescue_registered_admins');
+    if (stored) localAdmins = JSON.parse(stored);
+  } catch (err) {}
+
+  if (localAdmins.some(a => a.email.toLowerCase() === email.toLowerCase())) {
+    if (errorEl) {
+      errorEl.textContent = 'An admin account with this email already exists.';
+      errorEl.style.display = 'block';
+    }
+    return;
+  }
+
+  localAdmins.push({ name, email: email.toLowerCase(), mobileNumber, password });
+  localStorage.setItem('road_rescue_registered_admins', JSON.stringify(localAdmins));
+
+  if (errorEl) {
+    errorEl.style.color = 'var(--color-green)';
+    errorEl.textContent = 'Admin account created successfully. Please sign in.';
+    errorEl.style.display = 'block';
+  }
+
+  setTimeout(() => {
+    document.getElementById('admin-login-email').value = email;
+    document.getElementById('admin-login-password').value = '';
+    switchAdminAuthTab('login');
+  }, 1200);
+}
+
+function handleAdminLogoutSubmit() {
+  localStorage.removeItem('road_rescue_admin_session');
+  showAuthScreen('role-selection');
+}
+
+function renderAdminDispatchRequests() {
+  const listEl = document.getElementById('admin-dispatch-requests-list');
+  const countEl = document.getElementById('admin-pending-count');
+  if (!listEl) return;
+
+  let requests = [];
+  try {
+    const stored = localStorage.getItem('road_rescue_assistance_requests');
+    if (stored) requests = JSON.parse(stored);
+  } catch (e) {}
+
+  if (countEl) countEl.textContent = `${requests.length} Pending`;
+
+  if (requests.length === 0) {
+    listEl.innerHTML = `
+      <div style="text-align: center; padding: 1.5rem; color: var(--text-muted); font-size: 0.78rem;">
+        <i class="fa-solid fa-circle-check" style="font-size: 1.5rem; color: var(--color-green); margin-bottom: 0.5rem;"></i><br>
+        No pending user shop dispatch requests at this time.
+      </div>
+    `;
+    return;
+  }
+
+  listEl.innerHTML = requests.map((req, idx) => `
+    <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid var(--border-color); border-radius: 12px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-size: 0.8rem; font-weight: 700; color: #fff;"><i class="fa-solid fa-car" style="color: var(--color-blue)"></i> ${req.service || req.type || 'Emergency Dispatch'}</span>
+        <span style="font-size: 0.65rem; background: rgba(245,158,11,0.2); color: var(--color-orange); padding: 2px 6px; border-radius: 4px; font-weight: 600;">PENDING</span>
+      </div>
+      <p style="font-size: 0.72rem; color: var(--text-muted); margin: 0;">Requester: ${req.user || 'User'} • Provider: ${req.provider || 'Local Shop'}</p>
+      <div style="display: flex; gap: 0.5rem; margin-top: 0.3rem;">
+        <button onclick="approveAdminRequest(${idx})" class="btn btn-primary" style="flex:1; font-size: 0.72rem; padding: 0.4rem; background: var(--color-green); border-radius: 8px;">
+          <i class="fa-solid fa-check"></i> Approve Dispatch
+        </button>
+        <button onclick="rejectAdminRequest(${idx})" class="btn btn-outline" style="flex:1; font-size: 0.72rem; padding: 0.4rem; border-color: rgba(239,68,68,0.4); color: #fca5a5; border-radius: 8px;">
+          <i class="fa-solid fa-xmark"></i> Reject
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function approveAdminRequest(idx) {
+  let requests = [];
+  try {
+    const stored = localStorage.getItem('road_rescue_assistance_requests');
+    if (stored) requests = JSON.parse(stored);
+  } catch (e) {}
+
+  if (requests[idx]) {
+    requests[idx].status = 'approved';
+    localStorage.setItem('road_rescue_assistance_requests', JSON.stringify(requests));
+    alert(`Dispatch Request #${idx + 1} Approved! Rescue unit dispatched.`);
+    renderAdminDispatchRequests();
+  }
+}
+
+function rejectAdminRequest(idx) {
+  let requests = [];
+  try {
+    const stored = localStorage.getItem('road_rescue_assistance_requests');
+    if (stored) requests = JSON.parse(stored);
+  } catch (e) {}
+
+  if (requests[idx]) {
+    requests.splice(idx, 1);
+    localStorage.setItem('road_rescue_assistance_requests', JSON.stringify(requests));
+    renderAdminDispatchRequests();
   }
 }
