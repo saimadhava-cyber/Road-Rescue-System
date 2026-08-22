@@ -2255,13 +2255,11 @@ async function handleLoginSubmit() {
     );
     
     if (matchedUser) {
-      // Found in local registered users
       localStorage.setItem('road_rescue_user', JSON.stringify(matchedUser));
       localStorage.setItem('has_registered', 'true');
       state.currentUser = matchedUser;
       updateUIForAuthenticatedUser(matchedUser);
     } else if (email === 'alex@rescue.com' && password === 'password123') {
-      // Demo account
       const demoUser = {
         name: 'Alex Rivera',
         email: 'alex@rescue.com',
@@ -2275,27 +2273,16 @@ async function handleLoginSubmit() {
       localStorage.setItem('has_registered', 'true');
       state.currentUser = demoUser;
       updateUIForAuthenticatedUser(demoUser);
-    } else if (localUsers.find(u => u.email.toLowerCase() === email.toLowerCase())) {
-      // Email found but wrong password
+    } else if (localUsers.some(u => u.email.toLowerCase() === email.toLowerCase())) {
       errorEl.textContent = 'Incorrect password. Please try again.';
       errorEl.style.display = 'block';
       btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Sign In';
       btn.disabled = false;
     } else {
-      // Not registered — create a guest session so they can use the app
-      const guestUser = {
-        name: email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-        email: email,
-        vehicleModel: 'Vehicle (Not Set)',
-        licensePlate: 'N/A',
-        bloodGroup: 'Unknown',
-        allergies: 'None',
-        conditions: 'None'
-      };
-      localStorage.setItem('road_rescue_user', JSON.stringify(guestUser));
-      localStorage.setItem('has_registered', 'true');
-      state.currentUser = guestUser;
-      updateUIForAuthenticatedUser(guestUser);
+      errorEl.textContent = 'Account not found. Please click "Sign Up" below to create an account.';
+      errorEl.style.display = 'block';
+      btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Sign In';
+      btn.disabled = false;
     }
   }
 }
@@ -2407,25 +2394,30 @@ async function handleRegisterSubmit() {
   const name     = document.getElementById('reg-name').value.trim();
   const email    = document.getElementById('reg-email').value.trim();
   const password = document.getElementById('reg-password').value.trim();
-  const mobile   = document.getElementById('reg-mobile') ? document.getElementById('reg-mobile').value.trim() : '';
-  const vehicleModel  = document.getElementById('reg-vehicle') ? document.getElementById('reg-vehicle').value.trim() : '';
-  const licensePlate  = document.getElementById('reg-plate')   ? document.getElementById('reg-plate').value.trim()   : '';
+  const phoneEl  = document.getElementById('reg-phone') || document.getElementById('reg-mobile');
+  const mobile   = phoneEl ? phoneEl.value.trim() : '';
+  const vehicleModel  = document.getElementById('reg-vehicle') ? document.getElementById('reg-vehicle').value.trim() : 'Toyota Camry (2022)';
+  const licensePlate  = document.getElementById('reg-plate')   ? document.getElementById('reg-plate').value.trim()   : 'AP39XX1234';
   const bloodGroup    = document.getElementById('reg-blood')   ? document.getElementById('reg-blood').value           : 'O-Positive (O+)';
   const errorEl = document.getElementById('reg-error-msg');
+  const btn = document.getElementById('btn-register-submit');
 
   errorEl.style.display = 'none';
 
-  if (!name || !email || !password || !mobile) {
-    errorEl.textContent  = 'Name, email, password and mobile are required.';
+  if (!name || !email || !password) {
+    errorEl.textContent  = 'Please enter your Name, Email, and Password.';
     errorEl.style.display = 'block';
     return;
   }
+
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating Account...';
+  btn.disabled = true;
 
   const payload = {
     name,
     email,
     password,
-    mobileNumber: mobile,
+    mobileNumber: mobile || '9876543210',
     vehicleModel,
     licensePlate,
     bloodGroup,
@@ -2448,7 +2440,7 @@ async function handleRegisterSubmit() {
       
       const user = await res.json();
       
-      // Store user details in local storage registered users backup
+      // Store user details in local storage backup
       let localUsers = [];
       try {
         const stored = localStorage.getItem('road_rescue_registered_users');
@@ -2459,23 +2451,20 @@ async function handleRegisterSubmit() {
         localStorage.setItem('road_rescue_registered_users', JSON.stringify(localUsers));
       }
       
-      // Mark as registered
+      localStorage.setItem('road_rescue_user', JSON.stringify(user));
       localStorage.setItem('has_registered', 'true');
+      state.currentUser = user;
+      updateUIForAuthenticatedUser(user);
       
-      // Prefill login email
-      document.getElementById('login-email').value = user.email;
-      
-      // Transition to Login Screen sequential flow
-      showAuthScreen('login');
-      
-      // Notch Notify Success
       expandDynamicIsland(`<i class="fa-solid fa-circle-check" style="color:var(--color-green);"></i> Account Created!`);
-      speakText("Account created successfully. Please enter your password to sign in.");
-      document.getElementById('login-error-msg').style.display = 'none';
+      speakText(`Welcome ${user.name}! Your account has been registered.`);
       
     } catch (err) {
       errorEl.textContent = err.message;
       errorEl.style.display = 'block';
+    } finally {
+      btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Create Account';
+      btn.disabled = false;
     }
   } else {
     // Local memory register backup
@@ -2490,20 +2479,22 @@ async function handleRegisterSubmit() {
       const stored = localStorage.getItem('road_rescue_registered_users');
       if (stored) localUsers = JSON.parse(stored);
     } catch (e) {}
+    
+    // Remove duplicate if exists
+    localUsers = localUsers.filter(u => u.email.toLowerCase() !== user.email.toLowerCase());
     localUsers.push(user);
     localStorage.setItem('road_rescue_registered_users', JSON.stringify(localUsers));
     
-    // Mark as registered
+    localStorage.setItem('road_rescue_user', JSON.stringify(user));
     localStorage.setItem('has_registered', 'true');
-    
-    // Prefill login email
-    document.getElementById('login-email').value = user.email;
-    
-    // Show login screen
-    showAuthScreen('login');
+    state.currentUser = user;
+    updateUIForAuthenticatedUser(user);
     
     expandDynamicIsland(`<i class="fa-solid fa-circle-check" style="color:var(--color-green);"></i> Account Created!`);
-    speakText("Account created successfully. Please enter your password to sign in.");
+    speakText(`Welcome ${user.name}! Your account has been created.`);
+    
+    btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Create Account';
+    btn.disabled = false;
   }
 }
 
