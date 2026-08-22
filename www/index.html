@@ -301,18 +301,20 @@
                 <label>Password</label>
                 <input type="password" id="reg-password" placeholder="••••••••">
               </div>
-              <p>Flat tyre puncture repair</p>
+              <div class="form-field" style="margin-bottom: 0;">
+                <label>Phone Number</label>
+                <input type="tel" id="reg-phone" placeholder="+91 98765 43210">
+              </div>
+              <div id="reg-error-msg" style="color: var(--color-red); font-size: 0.7rem; text-align: center; display: none;">Registration failed. Please try again.</div>
             </div>
-            <div class="service-card sc-orange" onclick="openAssistanceForm('Jump Start')">
-              <i class="fa-solid fa-car-battery"></i>
-              <h4>Battery Boost</h4>
-              <p>Jump-start dead batteries</p>
-            </div>
-            <div class="service-card sc-red" onclick="openAssistanceForm('Fuel Delivery')">
-              <i class="fa-solid fa-gas-pump"></i>
-              <h4>Fuel Delivery</h4>
-              <p>Emergency fuel top-up</p>
-            </div>
+            <button class="btn btn-primary" id="btn-register-submit"
+              style="border-radius: 14px; padding: 0.8rem; font-weight: 700; width: 100%; box-shadow: 0 4px 12px var(--color-blue-glow);">
+              <i class="fa-solid fa-user-plus"></i> Create Account
+            </button>
+            <p style="font-size: 0.72rem; color: var(--text-muted); text-align: center; margin-top: 0.25rem;">
+              Already have an account?
+              <a href="#" onclick="showAuthScreen('login')" style="color: var(--color-blue); font-weight: 600; text-decoration: none;">Sign In</a>
+            </p>
           </div>
         </div>
 
