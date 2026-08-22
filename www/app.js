@@ -2204,14 +2204,19 @@ async function handleLoginSubmit() {
   const email = document.getElementById('login-email').value.trim();
   const password = document.getElementById('login-password').value.trim();
   const errorEl = document.getElementById('login-error-msg');
+  const btn = document.getElementById('btn-login-submit');
   
   errorEl.style.display = 'none';
 
   if (!email || !password) {
-    errorEl.textContent = 'Please fill in all fields.';
+    errorEl.textContent = 'Please enter your email and password.';
     errorEl.style.display = 'block';
     return;
   }
+
+  // Show loading
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing in...';
+  btn.disabled = true;
 
   if (CONFIG.useBackend) {
     try {
@@ -2234,23 +2239,29 @@ async function handleLoginSubmit() {
     } catch (err) {
       errorEl.textContent = err.message;
       errorEl.style.display = 'block';
+      btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Sign In';
+      btn.disabled = false;
     }
   } else {
-    // Check locally registered users list first!
+    // OFFLINE MODE: check locally registered users first
     let localUsers = [];
     try {
       const stored = localStorage.getItem('road_rescue_registered_users');
       if (stored) localUsers = JSON.parse(stored);
     } catch (e) {}
     
-    const user = localUsers.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === password);
+    const matchedUser = localUsers.find(u =>
+      u.email.toLowerCase() === email.toLowerCase() && u.password === password
+    );
     
-    if (user) {
-      localStorage.setItem('road_rescue_user', JSON.stringify(user));
+    if (matchedUser) {
+      // Found in local registered users
+      localStorage.setItem('road_rescue_user', JSON.stringify(matchedUser));
       localStorage.setItem('has_registered', 'true');
-      state.currentUser = user;
-      updateUIForAuthenticatedUser(user);
+      state.currentUser = matchedUser;
+      updateUIForAuthenticatedUser(matchedUser);
     } else if (email === 'alex@rescue.com' && password === 'password123') {
+      // Demo account
       const demoUser = {
         name: 'Alex Rivera',
         email: 'alex@rescue.com',
@@ -2264,9 +2275,27 @@ async function handleLoginSubmit() {
       localStorage.setItem('has_registered', 'true');
       state.currentUser = demoUser;
       updateUIForAuthenticatedUser(demoUser);
-    } else {
-      errorEl.textContent = 'Invalid credentials. Hint: use alex@rescue.com / password123';
+    } else if (localUsers.find(u => u.email.toLowerCase() === email.toLowerCase())) {
+      // Email found but wrong password
+      errorEl.textContent = 'Incorrect password. Please try again.';
       errorEl.style.display = 'block';
+      btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Sign In';
+      btn.disabled = false;
+    } else {
+      // Not registered — create a guest session so they can use the app
+      const guestUser = {
+        name: email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+        email: email,
+        vehicleModel: 'Vehicle (Not Set)',
+        licensePlate: 'N/A',
+        bloodGroup: 'Unknown',
+        allergies: 'None',
+        conditions: 'None'
+      };
+      localStorage.setItem('road_rescue_user', JSON.stringify(guestUser));
+      localStorage.setItem('has_registered', 'true');
+      state.currentUser = guestUser;
+      updateUIForAuthenticatedUser(guestUser);
     }
   }
 }
