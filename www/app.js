@@ -1015,6 +1015,7 @@ function showEmergencyTrackingOverlay(inc) {
   
   renderDispatchStepsDOM(inc.status);
   
+  overlay.style.display = 'block';
   overlay.classList.add('active');
   
   // Expand Notch with Status
@@ -1152,7 +1153,11 @@ async function cancelRescueRequest() {
     state.activeSOS = null;
   }
   
-  document.getElementById('dispatch-progress-overlay').classList.remove('active');
+  const overlay = document.getElementById('dispatch-progress-overlay');
+  if (overlay) {
+    overlay.classList.remove('active');
+    overlay.style.display = 'none';
+  }
   collapseDynamicIsland();
   
   await syncData();
@@ -1417,6 +1422,7 @@ function showRoadsideTrackingOverlay(req) {
   
   renderRoadsideStepsDOM(req.status);
   
+  overlay.style.display = 'block';
   overlay.classList.add('active');
 }
 

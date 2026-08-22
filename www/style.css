@@ -932,6 +932,7 @@ input:checked + .slider:before {
 
 /* Dispatch / Help Progress Panel */
 .dispatch-overlay {
+  display: none;
   position: absolute;
   bottom: 0;
   left: 0;
@@ -948,6 +949,7 @@ input:checked + .slider:before {
 }
 
 .dispatch-overlay.active {
+  display: block;
   transform: translateY(0);
 }
 
