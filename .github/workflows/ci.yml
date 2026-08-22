@@ -1,4 +1,4 @@
-name: Arogya AI QA Enterprise CI/CD
+name: Road Rescue QA Enterprise CI/CD
 
 on:
   push:
@@ -95,7 +95,7 @@ jobs:
       - name: Stage 3 - Install Backend Dependencies
         run: npm install
 
-      - name: Stage 4 - Start Arogya AI Backend Server & Health Check
+      - name: Stage 4 - Start Road Rescue Backend Server & Health Check
         run: |
           node server.js &
           sleep 5
