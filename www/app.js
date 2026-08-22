@@ -282,7 +282,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Start speech triggers check
   initVoiceAssistant();
   
-  // Initial page layout setup - check auto-login session
+  // Initial page layout setup - always show role-selection screen first.
+  // Only skip if the user already has a valid stored session (auto-login).
   const storedUser = localStorage.getItem('road_rescue_user');
   if (storedUser) {
     try {
@@ -291,15 +292,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       updateUIForAuthenticatedUser(user);
     } catch (e) {
       console.error('Error parsing stored user:', e);
-      showAuthScreen('login');
+      // Corrupted session – go back to portal selection
+      showAuthScreen('role-selection');
     }
   } else {
-    const hasRegistered = localStorage.getItem('has_registered');
-    if (hasRegistered === 'true') {
-      showAuthScreen('login');
-    } else {
-      showAuthScreen('register');
-    }
+    // Always start at the portal / role selection landing screen
+    showAuthScreen('role-selection');
   }
 });
 
