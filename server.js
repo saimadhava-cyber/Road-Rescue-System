@@ -324,6 +324,93 @@ app.post('/api/otp/verify', async (req, res) => {
 });
 
 // -------------------------------------------------------
+// ADMIN AUTHENTICATION ENDPOINTS
+// -------------------------------------------------------
+app.post('/api/admin/register', async (req, res) => {
+  const { name, email, mobileNumber, password, confirmPassword } = req.body;
+
+  if (!name || !email || !mobileNumber || !password || !confirmPassword) {
+    return res.status(400).json({ error: 'All fields are required.' });
+  }
+
+  if (password !== confirmPassword) {
+    return res.status(400).json({ error: 'Passwords do not match.' });
+  }
+
+  const existing = localAdmins.find(a => a.email.toLowerCase() === email.toLowerCase());
+  if (existing) {
+    return res.status(409).json({ error: 'An admin account with this email already exists.' });
+  }
+
+  const newAdmin = {
+    id: `adm-${Date.now()}`,
+    name,
+    email: email.toLowerCase(),
+    mobileNumber,
+    password,
+    role: 'Emergency Dispatcher',
+    createdAt: new Date().toISOString()
+  };
+
+  localAdmins.push(newAdmin);
+
+  if (supabase) {
+    try {
+      await supabase.from('admins').insert([{
+        id: newAdmin.id,
+        name: newAdmin.name,
+        email: newAdmin.email,
+        mobile_number: newAdmin.mobileNumber,
+        password: newAdmin.password
+      }]);
+    } catch (e) {
+      console.warn('[SUPABASE] Admin insert notice:', e.message);
+    }
+  }
+
+  res.status(201).json({ message: 'Admin account created successfully. Please sign in.', admin: { id: newAdmin.id, name, email } });
+});
+
+app.post('/api/admin/login', async (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required.' });
+  }
+
+  let admin = localAdmins.find(a => a.email.toLowerCase() === email.toLowerCase() && a.password === password);
+
+  if (!admin && supabase) {
+    try {
+      const { data: supaAdmin } = await supabase
+        .from('admins')
+        .select('*')
+        .eq('email', email.toLowerCase())
+        .maybeSingle();
+
+      if (supaAdmin && supaAdmin.password === password) {
+        admin = supaAdmin;
+      }
+    } catch (e) {}
+  }
+
+  if (!admin) {
+    return res.status(401).json({ error: 'Invalid email or password.' });
+  }
+
+  res.json({
+    message: 'Authenticated successfully.',
+    admin: {
+      id: admin.id,
+      name: admin.name,
+      email: admin.email,
+      role: admin.role || 'Emergency Dispatcher'
+    }
+  });
+});
+
+
+// -------------------------------------------------------
 // ANALYTICS
 // -------------------------------------------------------
 app.get('/api/analytics', async (req, res) => {

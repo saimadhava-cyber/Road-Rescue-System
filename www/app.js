@@ -286,7 +286,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const handleAppRoute = () => {
     const hash = window.location.hash.replace('#', '').toLowerCase();
     const storedUser = localStorage.getItem('road_rescue_user');
-    const storedAdmin = localStorage.getItem('road_rescue_admin');
+    const storedAdmin = localStorage.getItem('road_rescue_admin_session');
 
     if (hash === 'admin' || hash === 'admin-auth' || hash === 'admin-login' || hash === 'admin-register') {
       showAuthScreen('admin-auth');
@@ -2663,28 +2663,37 @@ function switchAdminAuthTab(mode) {
 function handleAdminLoginSubmit() {
   const email = (document.getElementById('admin-login-email')?.value || '').trim();
   const password = (document.getElementById('admin-login-password')?.value || '').trim();
-  const passcode = (document.getElementById('admin-login-passcode')?.value || '').trim();
   const errorEl = document.getElementById('admin-login-error');
 
-  if (errorEl) errorEl.style.display = 'none';
+  if (errorEl) {
+    errorEl.style.color = 'var(--color-red)';
+    errorEl.style.display = 'none';
+  }
 
   if (!email || !password) {
     if (errorEl) {
-      errorEl.textContent = 'Please enter email and password.';
+      errorEl.textContent = 'Invalid email or password.';
       errorEl.style.display = 'block';
     }
     return;
   }
 
-  // Accept admin demo or passcode ADMIN2026 or password admin123
-  if ((email === 'admin@rescue.com' && password === 'admin123') || passcode === 'ADMIN2026' || password === 'admin123') {
-    const adminUser = { name: email.split('@')[0], email, role: 'Emergency Dispatcher' };
-    localStorage.setItem('road_rescue_admin', JSON.stringify(adminUser));
+  let localAdmins = [];
+  try {
+    const stored = localStorage.getItem('road_rescue_registered_admins');
+    if (stored) localAdmins = JSON.parse(stored);
+  } catch (err) {}
+
+  const matchedAdmin = localAdmins.find(a => a.email.toLowerCase() === email.toLowerCase() && a.password === password);
+
+  if (matchedAdmin) {
+    const adminUser = { name: matchedAdmin.name, email: matchedAdmin.email, role: 'Emergency Dispatcher' };
+    localStorage.setItem('road_rescue_admin_session', JSON.stringify(adminUser));
     showAuthScreen('admin-dashboard');
     renderAdminDispatchRequests();
   } else {
     if (errorEl) {
-      errorEl.textContent = 'Invalid Admin credentials or Passcode. Hint: use admin@rescue.com / admin123';
+      errorEl.textContent = 'Invalid email or password.';
       errorEl.style.display = 'block';
     }
   }
@@ -2693,36 +2702,64 @@ function handleAdminLoginSubmit() {
 function handleAdminRegSubmit() {
   const name = (document.getElementById('admin-reg-name')?.value || '').trim();
   const email = (document.getElementById('admin-reg-email')?.value || '').trim();
+  const mobileNumber = (document.getElementById('admin-reg-mobile')?.value || '').trim();
   const password = (document.getElementById('admin-reg-password')?.value || '').trim();
-  const passcode = (document.getElementById('admin-reg-passcode')?.value || '').trim();
+  const confirmPassword = (document.getElementById('admin-reg-confirm-password')?.value || '').trim();
   const errorEl = document.getElementById('admin-reg-error');
 
-  if (errorEl) errorEl.style.display = 'none';
+  if (errorEl) {
+    errorEl.style.color = 'var(--color-red)';
+    errorEl.style.display = 'none';
+  }
 
-  if (!name || !email || !password || !passcode) {
+  if (!name || !email || !mobileNumber || !password || !confirmPassword) {
     if (errorEl) {
-      errorEl.textContent = 'All fields are required.';
+      errorEl.textContent = 'Please fill in all required fields.';
       errorEl.style.display = 'block';
     }
     return;
   }
 
-  if (passcode !== 'ADMIN2026') {
+  if (password !== confirmPassword) {
     if (errorEl) {
-      errorEl.textContent = 'Invalid Passcode. Default security passcode is ADMIN2026';
+      errorEl.textContent = 'Passwords do not match.';
       errorEl.style.display = 'block';
     }
     return;
   }
 
-  const adminUser = { name, email, role: 'Emergency Dispatcher' };
-  localStorage.setItem('road_rescue_admin', JSON.stringify(adminUser));
-  showAuthScreen('admin-dashboard');
-  renderAdminDispatchRequests();
+  let localAdmins = [];
+  try {
+    const stored = localStorage.getItem('road_rescue_registered_admins');
+    if (stored) localAdmins = JSON.parse(stored);
+  } catch (err) {}
+
+  if (localAdmins.some(a => a.email.toLowerCase() === email.toLowerCase())) {
+    if (errorEl) {
+      errorEl.textContent = 'An admin account with this email already exists.';
+      errorEl.style.display = 'block';
+    }
+    return;
+  }
+
+  localAdmins.push({ name, email: email.toLowerCase(), mobileNumber, password });
+  localStorage.setItem('road_rescue_registered_admins', JSON.stringify(localAdmins));
+
+  if (errorEl) {
+    errorEl.style.color = 'var(--color-green)';
+    errorEl.textContent = 'Admin account created successfully. Please sign in.';
+    errorEl.style.display = 'block';
+  }
+
+  setTimeout(() => {
+    document.getElementById('admin-login-email').value = email;
+    document.getElementById('admin-login-password').value = '';
+    switchAdminAuthTab('login');
+  }, 1200);
 }
 
 function handleAdminLogoutSubmit() {
-  localStorage.removeItem('road_rescue_admin');
+  localStorage.removeItem('road_rescue_admin_session');
   showAuthScreen('role-selection');
 }
 

@@ -365,7 +365,7 @@
                 <div style="position: relative;">
                   <i class="fa-solid fa-envelope"
                     style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.8rem;"></i>
-                  <input type="email" id="admin-login-email" value="admin@rescue.com" placeholder="admin@rescue.com" style="padding-left: 36px;">
+                  <input type="email" id="admin-login-email" placeholder="admin@rescue.com" style="padding-left: 36px;">
                 </div>
               </div>
               <div class="form-field" style="margin-bottom: 0;">
@@ -373,22 +373,14 @@
                 <div style="position: relative;">
                   <i class="fa-solid fa-lock"
                     style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.8rem;"></i>
-                  <input type="password" id="admin-login-password" value="admin123" placeholder="••••••••" style="padding-left: 36px;">
-                </div>
-              </div>
-              <div class="form-field" style="margin-bottom: 0;">
-                <label>Security Passcode</label>
-                <div style="position: relative;">
-                  <i class="fa-solid fa-key"
-                    style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.8rem;"></i>
-                  <input type="text" id="admin-login-passcode" value="ADMIN2026" placeholder="ADMIN2026" style="padding-left: 36px;">
+                  <input type="password" id="admin-login-password" placeholder="••••••••" style="padding-left: 36px;">
                 </div>
               </div>
               <div id="admin-login-error"
                 style="color: var(--color-red); font-size: 0.7rem; text-align: center; display: none;"></div>
               <button class="btn btn-primary" id="btn-admin-login-submit" onclick="handleAdminLoginSubmit()"
                 style="border-radius: 14px; padding: 0.8rem; font-weight: 700; width: 100%; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); box-shadow: 0 4px 12px rgba(239,68,68,0.35);">
-                <i class="fa-solid fa-user-shield"></i> Authenticate & Open Command Center
+                <i class="fa-solid fa-user-shield"></i> Sign In
               </button>
             </div>
 
@@ -403,18 +395,22 @@
                 <input type="email" id="admin-reg-email" placeholder="sarah@rescue.com">
               </div>
               <div class="form-field" style="margin-bottom: 0;">
+                <label>Mobile Number</label>
+                <input type="tel" id="admin-reg-mobile" placeholder="+91 98765 43210">
+              </div>
+              <div class="form-field" style="margin-bottom: 0;">
                 <label>Password</label>
                 <input type="password" id="admin-reg-password" placeholder="••••••••">
               </div>
               <div class="form-field" style="margin-bottom: 0;">
-                <label>Security Passcode</label>
-                <input type="text" id="admin-reg-passcode" placeholder="ADMIN2026" value="ADMIN2026">
+                <label>Confirm Password</label>
+                <input type="password" id="admin-reg-confirm-password" placeholder="••••••••">
               </div>
               <div id="admin-reg-error"
                 style="color: var(--color-red); font-size: 0.7rem; text-align: center; display: none;"></div>
               <button class="btn btn-primary" id="btn-admin-reg-submit" onclick="handleAdminRegSubmit()"
                 style="border-radius: 14px; padding: 0.8rem; font-weight: 700; width: 100%; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); box-shadow: 0 4px 12px rgba(239,68,68,0.35);">
-                <i class="fa-solid fa-shield-plus"></i> Create Admin Account
+                <i class="fa-solid fa-shield-plus"></i> Create Account
               </button>
             </div>
 

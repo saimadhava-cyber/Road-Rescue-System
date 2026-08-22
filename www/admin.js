@@ -64,40 +64,57 @@ async function handleAdminRegister(e) {
 
   const name = document.getElementById('regName').value.trim();
   const email = document.getElementById('regEmail').value.trim();
+  const mobileNumber = document.getElementById('regMobile') ? document.getElementById('regMobile').value.trim() : '';
   const password = document.getElementById('regPassword').value;
-  const role = document.getElementById('regRole').value;
-  const department = document.getElementById('regDept').value.trim();
-  const passcode = document.getElementById('regPasscode').value.trim();
+  const confirmPassword = document.getElementById('regConfirmPassword') ? document.getElementById('regConfirmPassword').value : '';
 
-  if (!name || !email || !password || !passcode) {
+  if (!name || !email || !mobileNumber || !password || !confirmPassword) {
     showAlert('Please fill in all required fields.');
     return;
   }
 
+  if (password !== confirmPassword) {
+    showAlert('Passwords do not match.');
+    return;
+  }
+
+  // Check local registered admins
+  let localAdmins = [];
+  try {
+    const stored = localStorage.getItem('road_rescue_registered_admins');
+    if (stored) localAdmins = JSON.parse(stored);
+  } catch (err) {}
+
+  if (localAdmins.some(a => a.email.toLowerCase() === email.toLowerCase())) {
+    showAlert('An admin account with this email already exists.');
+    return;
+  }
+
+  // Try backend registration
   try {
     const res = await fetch(`${API_BASE}/api/admin/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password, role, department, passcode })
+      body: JSON.stringify({ name, email, mobileNumber, password, confirmPassword })
     });
 
-    const data = await res.json();
-
-    if (!res.ok) {
-      showAlert(data.error || 'Admin Registration failed.');
+    if (res.status === 409) {
+      showAlert('An admin account with this email already exists.');
       return;
     }
+  } catch (err) {}
 
-    showAlert('✅ Admin Account created successfully! Please login.', true);
-    setTimeout(() => {
-      document.getElementById('loginEmail').value = email;
-      switchTab('login');
-    }, 1500);
+  // Save into local registered admins list
+  localAdmins.push({ name, email: email.toLowerCase(), mobileNumber, password });
+  localStorage.setItem('road_rescue_registered_admins', JSON.stringify(localAdmins));
 
-  } catch (err) {
-    console.error('Registration error:', err);
-    showAlert('Unable to connect to server. Please try again.');
-  }
+  showAlert('Admin account created successfully. Please sign in.', true);
+  setTimeout(() => {
+    document.getElementById('loginEmail').value = email;
+    document.getElementById('loginPassword').value = '';
+    window.location.hash = 'login';
+    switchTab('login');
+  }, 1200);
 }
 
 // Admin Login Handler
@@ -106,52 +123,77 @@ async function handleAdminLogin(e) {
 
   const email = document.getElementById('loginEmail').value.trim();
   const password = document.getElementById('loginPassword').value;
-  const passcode = document.getElementById('loginPasscode').value.trim();
 
   if (!email || !password) {
-    showAlert('Please enter your Work Email and Password.');
+    showAlert('Invalid email or password.');
     return;
   }
 
+  let authenticatedAdmin = null;
+
+  // Try backend login first
   try {
     const res = await fetch(`${API_BASE}/api/admin/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, passcode })
+      body: JSON.stringify({ email, password })
     });
 
-    const data = await res.json();
-
-    if (!res.ok) {
-      showAlert(data.error || 'Authentication failed.');
-      return;
+    if (res.ok) {
+      const data = await res.json();
+      authenticatedAdmin = data.admin;
     }
+  } catch (err) {}
 
-    // Save session
-    localStorage.setItem('road_rescue_admin', JSON.stringify(data.admin));
-    localStorage.setItem('road_rescue_admin_token', data.token);
+  // Fallback to local registered admins list
+  if (!authenticatedAdmin) {
+    let localAdmins = [];
+    try {
+      const stored = localStorage.getItem('road_rescue_registered_admins');
+      if (stored) localAdmins = JSON.parse(stored);
+    } catch (err) {}
 
-    showAlert('✅ Authentication successful! Redirecting to Command Center...', true);
-    setTimeout(() => {
-      renderAdminDashboard(data.admin);
-    }, 800);
-
-  } catch (err) {
-    console.error('Login error:', err);
-    showAlert('Unable to connect to server. Please try again.');
+    const matched = localAdmins.find(a => a.email.toLowerCase() === email.toLowerCase() && a.password === password);
+    if (matched) {
+      authenticatedAdmin = { name: matched.name, email: matched.email };
+    }
   }
+
+  if (!authenticatedAdmin) {
+    showAlert('Invalid email or password.');
+    return;
+  }
+
+  // Save active session
+  localStorage.setItem('road_rescue_admin_session', JSON.stringify(authenticatedAdmin));
+
+  showAlert('✅ Authentication successful! Redirecting to Dashboard...', true);
+  setTimeout(() => {
+    window.location.hash = 'dashboard';
+    renderAdminDashboard(authenticatedAdmin);
+  }, 600);
 }
 
-// Check Active Session
+// Check Active Session & Route Protection
 function checkAdminSession() {
-  const savedAdmin = localStorage.getItem('road_rescue_admin');
-  if (savedAdmin) {
+  const session = localStorage.getItem('road_rescue_admin_session');
+  const hash = window.location.hash.replace('#', '').toLowerCase();
+
+  if (session) {
     try {
-      const admin = JSON.parse(savedAdmin);
+      const admin = JSON.parse(session);
       renderAdminDashboard(admin);
+      return;
     } catch (e) {
-      localStorage.removeItem('road_rescue_admin');
+      localStorage.removeItem('road_rescue_admin_session');
     }
+  }
+
+  // Route Protection: if trying to open dashboard without session, redirect to login
+  if (hash === 'dashboard') {
+    window.location.hash = 'login';
+    switchTab('login');
+    showAlert('Please sign in to access the Admin Dashboard.');
   }
 }
 
@@ -173,14 +215,14 @@ function renderAdminDashboard(admin) {
 
 // Admin Logout
 function handleAdminLogout() {
-  localStorage.removeItem('road_rescue_admin');
-  localStorage.removeItem('road_rescue_admin_token');
+  localStorage.removeItem('road_rescue_admin_session');
 
   document.getElementById('adminAuthSection').style.display = 'block';
   document.getElementById('adminDashboardSection').style.display = 'none';
   document.getElementById('adminUserDisplay').style.display = 'none';
   document.getElementById('adminLogoutBtn').style.display = 'none';
 
+  window.location.hash = 'login';
   switchTab('login');
   showAlert('Logged out of Admin Portal.', true);
 }
