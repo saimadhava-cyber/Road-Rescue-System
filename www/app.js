@@ -1271,6 +1271,8 @@ function callSelectedProvider() {
 }
 
 // Submit Roadside request to backend / mock
+let adminApprovalInterval = null;
+
 async function submitAssistanceRequest() {
   if (!selectedRoadsideProvider) return;
   const note = document.getElementById('ast-form-note').value;
@@ -1278,14 +1280,13 @@ async function submitAssistanceRequest() {
   closeAssistanceModal();
   
   const providerName = selectedRoadsideProvider.name;
-  let speakMsg = `Requesting roadside assistance from ${providerName} for ${assistanceSelectedType}.`;
-  if (shareGPS) {
-    speakMsg += " Sharing live GPS coordinates.";
-  }
+  let speakMsg = `Requesting roadside assistance from ${providerName} for ${assistanceSelectedType}. Request sent to Admin for approval.`;
   speakText(speakMsg);
   
   let newReq = null;
-  
+  const userName = state.currentUser ? state.currentUser.name : 'Alex Rivera (User)';
+  const userMobile = state.currentUser ? (state.currentUser.mobileNumber || state.currentUser.email) : '+919876543210';
+
   if (CONFIG.useBackend) {
     try {
       const res = await fetch(`${CONFIG.apiBase}/assistance`, {
@@ -1296,7 +1297,9 @@ async function submitAssistanceRequest() {
           lat: state.currentLat,
           lng: state.currentLng,
           provider: providerName,
-          note: note
+          note: note,
+          userName: userName,
+          userMobile: userMobile
         })
       });
       newReq = await res.json();
@@ -1309,12 +1312,58 @@ async function submitAssistanceRequest() {
     newReq = generateLocalAssistanceRequest(assistanceSelectedType, providerName);
   }
   
+  newReq.status = 'Pending Admin Approval';
+  newReq.eta = 'Waiting for Admin Approval...';
+
   state.activeRoadside = newReq;
   state.assistanceRequests.unshift(newReq);
   
   showTab('home');
   showRoadsideTrackingOverlay(newReq);
-  startRoadsideSimulation();
+  
+  // Start polling for Admin Approval
+  startAdminApprovalPolling(newReq.id);
+}
+
+function startAdminApprovalPolling(requestId) {
+  if (adminApprovalInterval) clearInterval(adminApprovalInterval);
+
+  adminApprovalInterval = setInterval(async () => {
+    try {
+      const res = await fetch(`${CONFIG.apiBase}/assistance/status/${requestId}`);
+      if (!res.ok) return;
+      const data = await res.json();
+
+      if (data.status === 'DISPATCHED' || data.status === 'Assigned' || data.status === 'APPROVED') {
+        clearInterval(adminApprovalInterval);
+        adminApprovalInterval = null;
+
+        if (state.activeRoadside) {
+          state.activeRoadside.status = 'DISPATCHED';
+          state.activeRoadside.eta = '6 min';
+          showRoadsideTrackingOverlay(state.activeRoadside);
+        }
+
+        speakText("Admin has accepted your dispatch request! Vehicle unit is en route.");
+        alert("🚨 ADMIN ACCEPTED DISPATCH!\nEmergency Unit has been dispatched to your location.");
+        
+        startRoadsideSimulation();
+      } else if (data.status === 'REJECTED') {
+        clearInterval(adminApprovalInterval);
+        adminApprovalInterval = null;
+
+        if (state.activeRoadside) {
+          state.activeRoadside.status = 'REJECTED';
+        }
+
+        speakText("Your dispatch request was rejected by the Admin.");
+        alert("❌ REQUEST DECLINED\nYour dispatch request was rejected by the Admin/Provider.");
+        document.getElementById('dispatch-progress-overlay').classList.remove('active');
+      }
+    } catch (e) {
+      console.error('Polling error:', e);
+    }
+  }, 2000);
 }
 
 function generateLocalAssistanceRequest(type, providerName) {
@@ -1330,10 +1379,10 @@ function generateLocalAssistanceRequest(type, providerName) {
     timestamp: new Date().toISOString(),
     lat: state.currentLat,
     lng: state.currentLng,
-    status: 'Requested',
+    status: 'Pending Admin Approval',
     mechanicLat: mechLat,
     mechanicLng: mechLng,
-    eta: 'Calculating...',
+    eta: 'Waiting for Admin Approval...',
     assignedProvider: providerName || (type === 'Towing' ? 'Apex Towing Flatbed' : 'Downtown Roadside Specialist')
   };
 }

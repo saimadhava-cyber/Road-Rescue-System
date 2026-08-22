@@ -56,8 +56,53 @@ const localUsers = [
   }
 ];
 
+// In-memory local store for Admin Users
+const localAdmins = [
+  {
+    id: 'adm-demo',
+    name: 'Commander Sarah Jenkins',
+    email: 'admin@rescue.com',
+    password: 'admin123',
+    role: 'Emergency Dispatcher',
+    department: 'Central Emergency Operations',
+    passcode: 'ADMIN2026',
+    createdAt: new Date().toISOString()
+  }
+];
+
+// In-memory emergency SOS queue for Admin Dispatcher
+const adminIncidentsQueue = [
+  {
+    id: 'sos-101',
+    userName: 'Alex Rivera',
+    userMobile: '+919876543210',
+    type: 'Collision & Airbag Deployment',
+    severity: 'CRITICAL',
+    lat: 13.0827,
+    lng: 80.2707,
+    locationName: 'Anna Salai Junction, Chennai',
+    status: 'ACTIVE',
+    dispatchedUnit: null,
+    timestamp: new Date(Date.now() - 3 * 60000).toISOString()
+  },
+  {
+    id: 'sos-102',
+    userName: 'Priya Sharma',
+    userMobile: '+919812345678',
+    type: 'Severe Engine Fire',
+    severity: 'HIGH',
+    lat: 13.0604,
+    lng: 80.2496,
+    locationName: 'Nungambakkam High Rd, Chennai',
+    status: 'DISPATCHED',
+    dispatchedUnit: 'Rescue Unit Alpha #04',
+    timestamp: new Date(Date.now() - 15 * 60000).toISOString()
+  }
+];
+
 // In-memory OTP store: mobileNumber -> { otp, expiresAt }
 const otpStore = new Map();
+
 
 function findLocalUser(email, password) {
   return localUsers.find(
@@ -476,54 +521,76 @@ app.post('/api/assistance', async (req, res) => {
   const angle = Math.random() * Math.PI * 2;
   const distance = 0.012;
 
+  const newId = `ast-${Date.now()}`;
   const payload = {
-    type,
-    lat,
-    lng,
-    status: 'Requested',
-    mechanic_lat: lat + Math.sin(angle) * distance,
-    mechanic_lng: lng + Math.cos(angle) * distance,
-    eta: 'Calculating...',
+    id: newId,
+    type: type || 'Roadside Assistance',
+    lat: lat || 13.0827,
+    lng: lng || 80.2707,
+    status: 'Pending Admin Approval',
+    mechanic_lat: (lat || 13.0827) + Math.sin(angle) * distance,
+    mechanic_lng: (lng || 80.2707) + Math.cos(angle) * distance,
+    eta: 'Waiting for Admin Approval...',
     assigned_provider: provider || (type === 'Towing' ? 'Apex Towing Flatbed' : 'Roadside Specialist'),
     note: note || '',
     created_at: new Date().toISOString()
   };
 
-  const { data, error } = await supabase.from('assistance_history').insert([payload]).select().single();
+  // Push to Admin Incidents Queue so Admin sees it immediately
+  adminIncidentsQueue.unshift({
+    id: newId,
+    userName: req.body.userName || 'Alex Rivera (User)',
+    userMobile: req.body.userMobile || '+919876543210',
+    type: `${type || 'Assistance'} - ${payload.assigned_provider}`,
+    severity: 'HIGH',
+    lat: payload.lat,
+    lng: payload.lng,
+    locationName: `Selected Shop: ${payload.assigned_provider}`,
+    status: 'PENDING_APPROVAL',
+    dispatchedUnit: null,
+    note: note || '',
+    timestamp: payload.created_at
+  });
 
-  if (error || !data) {
-    console.warn('[ASSISTANCE POST] Supabase error:', error?.message);
-    return res.json({
-      id: `ast-${Date.now()}`,
-      type, lat, lng,
-      timestamp: payload.created_at,
-      status: payload.status,
-      mechanicLat: payload.mechanic_lat,
-      mechanicLng: payload.mechanic_lng,
-      eta: payload.eta,
-      assignedProvider: payload.assigned_provider,
-      note: payload.note
-    });
+  // Try Supabase insert
+  try {
+    await supabase.from('assistance_history').insert([payload]);
+  } catch (err) {
+    console.warn('[ASSISTANCE POST] Supabase insert warning:', err?.message);
   }
 
   res.json({
-    id: data.id,
-    type: data.type,
-    lat: data.lat,
-    lng: data.lng,
-    timestamp: data.created_at,
-    status: data.status,
-    mechanicLat: data.mechanic_lat,
-    mechanicLng: data.mechanic_lng,
-    eta: data.eta,
-    assignedProvider: data.assigned_provider,
-    note: data.note
+    id: payload.id,
+    type: payload.type,
+    lat: payload.lat,
+    lng: payload.lng,
+    timestamp: payload.created_at,
+    status: payload.status,
+    mechanicLat: payload.mechanic_lat,
+    mechanicLng: payload.mechanic_lng,
+    eta: payload.eta,
+    assignedProvider: payload.assigned_provider,
+    note: payload.note
   });
 });
 
 app.get('/api/assistance/status/:id', async (req, res) => {
-  const { data } = await supabase.from('assistance_history').select('status, eta').eq('id', req.params.id).maybeSingle();
-  res.json(data || { status: 'Requested', eta: 'Calculating...' });
+  const incident = adminIncidentsQueue.find(i => i.id === req.params.id);
+  if (incident) {
+    return res.json({
+      id: incident.id,
+      status: incident.status,
+      eta: incident.status === 'DISPATCHED' ? '6 mins' : (incident.status === 'REJECTED' ? 'Rejected' : 'Waiting for Admin Approval...'),
+      assignedProvider: incident.dispatchedUnit || incident.type
+    });
+  }
+
+  try {
+    const { data } = await supabase.from('assistance_history').select('status, eta, assigned_provider').eq('id', req.params.id).maybeSingle();
+    if (data) return res.json({ id: req.params.id, status: data.status, eta: data.eta, assignedProvider: data.assigned_provider });
+  } catch (e) {}
+
+  res.json({ id: req.params.id, status: 'Pending Admin Approval', eta: 'Waiting for Admin Approval...' });
 });
 
 // -------------------------------------------------------
@@ -559,6 +626,139 @@ app.post('/api/diagnostics', async (req, res) => {
     brakes,
     recommendation
   });
+});
+
+// -------------------------------------------------------
+// ADMIN PORTAL API ENDPOINTS
+// -------------------------------------------------------
+
+// Admin Registration
+app.post('/api/admin/register', async (req, res) => {
+  const { name, email, password, passcode, role, department } = req.body;
+  if (!name || !email || !password || !passcode) {
+    return res.status(400).json({ error: 'Name, email, password, and Security Passcode are required.' });
+  }
+
+  // Verify Admin Passcode
+  if (passcode.trim().toUpperCase() !== 'ADMIN2026') {
+    return res.status(401).json({ error: 'Invalid Security Passcode. Authorization denied.' });
+  }
+
+  // Check if admin email already exists
+  const existing = localAdmins.find(a => a.email.toLowerCase() === email.toLowerCase());
+  if (existing) {
+    return res.status(400).json({ error: 'An admin account with this work email already exists.' });
+  }
+
+  const newAdmin = {
+    id: `adm-${Date.now()}`,
+    name,
+    email: email.toLowerCase(),
+    password,
+    role: role || 'Emergency Dispatcher',
+    department: department || 'Central Emergency Operations',
+    passcode,
+    createdAt: new Date().toISOString()
+  };
+
+  localAdmins.push(newAdmin);
+
+  // Try Supabase insert
+  try {
+    await supabase.from('admins').insert([{
+      name: newAdmin.name,
+      email: newAdmin.email,
+      password: newAdmin.password,
+      role: newAdmin.role,
+      department: newAdmin.department
+    }]);
+  } catch (err) {
+    console.warn('[ADMIN REGISTER] Supabase insert warning:', err.message);
+  }
+
+  const { password: _, passcode: __, ...safeAdmin } = newAdmin;
+  res.json({ success: true, admin: safeAdmin, message: 'Admin account created successfully!' });
+});
+
+// Admin Login
+app.post('/api/admin/login', async (req, res) => {
+  const { email, password, passcode } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Work Email and Password are required.' });
+  }
+
+  // Check passcode if provided
+  if (passcode && passcode.trim().toUpperCase() !== 'ADMIN2026') {
+    return res.status(401).json({ error: 'Invalid 2FA Admin Security Passcode.' });
+  }
+
+  const admin = localAdmins.find(
+    a => a.email.toLowerCase() === email.toLowerCase() && a.password === password
+  );
+
+  if (!admin) {
+    return res.status(401).json({ error: 'Invalid Admin Work Email or Password.' });
+  }
+
+  const { password: _, passcode: __, ...safeAdmin } = admin;
+  res.json({
+    success: true,
+    token: `adm-token-${Date.now()}`,
+    admin: safeAdmin
+  });
+});
+
+// Admin Dashboard Stats
+app.get('/api/admin/stats', (req, res) => {
+  const activeIncidents = adminIncidentsQueue.filter(i => i.status === 'ACTIVE').length;
+  const dispatchedRescues = adminIncidentsQueue.filter(i => i.status === 'DISPATCHED' || i.status === 'RESOLVED').length;
+
+  res.json({
+    totalUsers: localUsers.length + 1420,
+    activeIncidents,
+    dispatchedRescues: dispatchedRescues + 86,
+    avgResponseTime: '4.2 mins',
+    activeUnits: 18,
+    systemStatus: 'ONLINE (HEALTHY)'
+  });
+});
+
+// Admin Incidents Queue
+app.get('/api/admin/incidents', (req, res) => {
+  res.json(adminIncidentsQueue);
+});
+
+// Admin Dispatch Action
+app.post('/api/admin/dispatch', (req, res) => {
+  const { incidentId, unitName, action } = req.body;
+  if (!incidentId) return res.status(400).json({ error: 'Incident ID required.' });
+
+  const incident = adminIncidentsQueue.find(i => i.id === incidentId);
+  if (!incident) return res.status(404).json({ error: 'Incident not found.' });
+
+  if (action === 'REJECT') {
+    incident.status = 'REJECTED';
+    return res.json({
+      success: true,
+      message: `Request ${incident.id} rejected by Admin.`,
+      incident
+    });
+  }
+
+  incident.status = 'DISPATCHED';
+  incident.dispatchedUnit = unitName || incident.type || 'Emergency Response Unit Alpha';
+
+  res.json({
+    success: true,
+    message: `Emergency Dispatch APPROVED for ${incident.id}! Unit (${incident.dispatchedUnit}) assigned.`,
+    incident
+  });
+});
+
+// Admin Get Users List
+app.get('/api/admin/users', (req, res) => {
+  const usersList = localUsers.map(({ password, ...u }) => u);
+  res.json(usersList);
 });
 
 // -------------------------------------------------------
