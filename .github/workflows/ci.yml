@@ -229,9 +229,11 @@ jobs:
       - name: Stage 5 - Compile 1,800 Test Cases Master Report
         run: |
           node compile-master-report.js
+          mkdir -p www/reports
+          cp -r Test-Results-Master/HTML/* www/reports/ 2>/dev/null || true
 
       - name: Stage 6 - Deploy Master QA Report to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./Test-Results-Master/HTML
+          publish_dir: ./www
