@@ -2156,8 +2156,9 @@ function showManualSection(sectionKey) {
 // Authentication Flow Handlers
 // -------------------------------------------------------------
 function showAuthScreen(screenName) {
-  // Hide bottom navigation
-  document.getElementById('app-bottom-navbar').style.display = 'none';
+  // Always hide bottom navigation on auth/role-selection screens
+  const navbar = document.getElementById('app-bottom-navbar');
+  if (navbar) navbar.style.display = 'none';
   
   // Deactivate all screens
   const screens = document.querySelectorAll('.screen');
