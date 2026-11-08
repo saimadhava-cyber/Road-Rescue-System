@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Supabase Refresh Bridge</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabaseClient.js"></script>
+</head>
+<body>
+<div id="output">Initializing...</div>
+<script>
+  (async function() {
+    try {
+      const client = window.RoadRescue.supabase && window.RoadRescue.supabase.client;
+      if (!client) {
+        document.getElementById('output').innerText = 'Error: Supabase client not loaded';
+        return;
+      }
+      document.getElementById('output').innerText = 'Calling getSession()...';
+      const { data, error } = await client.auth.getSession();
+      if (error) {
+        document.getElementById('output').innerText = 'Auth Error: ' + error.message;
+        return;
+      }
+      if (!data || !data.session) {
+        document.getElementById('output').innerText = 'No session found. Attempting refresh with stored refresh token...';
+        // Try to find refresh token
+        let rToken = null;
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k.startsWith('sb-') && k.endsWith('-auth-token')) {
+            const raw = JSON.parse(localStorage.getItem(k));
+            rToken = raw.refresh_token;
+            break;
+          }
+        }
+        if (rToken) {
+          const refRes = await client.auth.refreshSession({ refresh_token: rToken });
+          if (refRes.data && refRes.data.session) {
+            data.session = refRes.data.session;
+          } else {
+            document.getElementById('output').innerText = 'Refresh failed: ' + (refRes.error ? refRes.error.message : 'no session');
+            return;
+          }
+        } else {
+          document.getElementById('output').innerText = 'No session and no refresh token found';
+          return;
+        }
+      }
+
+      const session = data.session;
+      document.getElementById('output').innerText = 'Refreshed session for: ' + session.user.email;
+
+      // Send to local endpoint
+      await fetch('/api/dev-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(session)
+      });
+      document.getElementById('output').innerText += ' - Saved to dev-token!';
+    } catch (e) {
+      document.getElementById('output').innerText = 'Exception: ' + e.message;
+    }
+  })();
+</script>
+</body>
+</html>

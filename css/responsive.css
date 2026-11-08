@@ -1,0 +1,214 @@
+/* ================================================================
+   ROAD RESCUE SYSTEM — Responsive Breakpoints
+   ================================================================
+   Mobile-first media queries.
+   Breakpoints: 480px | 640px | 768px | 1024px | 1280px
+   ================================================================ */
+
+/* ── Small Phones (up to 480px) ──────────────────────────────── */
+@media (max-width: 480px) {
+  :root {
+    --header-height: 64px;
+  }
+
+  h1 { font-size: var(--text-3xl); }
+  h2 { font-size: var(--text-2xl); }
+  h3 { font-size: var(--text-xl); }
+
+  .container {
+    padding: 0 var(--space-4);
+  }
+
+  .section {
+    padding: var(--space-12) 0;
+  }
+
+  .section-header h2 {
+    font-size: var(--text-2xl);
+  }
+
+  .section-header p {
+    font-size: var(--text-base);
+  }
+
+  /* Stack all grids to single column */
+  .grid-2,
+  .grid-3,
+  .grid-4 {
+    grid-template-columns: 1fr;
+  }
+
+  /* Smaller buttons on mobile */
+  .btn-xl {
+    padding: var(--space-4) var(--space-6);
+    font-size: var(--text-base);
+  }
+
+  /* Full-width hero action buttons on mobile */
+  .hero-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .hero-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Modal full-width on small phones */
+  .modal {
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    max-height: 85vh;
+    align-self: flex-end;
+  }
+
+  /* Toast notifications */
+  .toast-container {
+    left: var(--space-4);
+    right: var(--space-4);
+  }
+
+  .toast {
+    min-width: unset;
+    max-width: unset;
+    width: 100%;
+  }
+}
+
+
+/* ── Phones (up to 640px) ────────────────────────────────────── */
+@media (max-width: 640px) {
+  .footer-compact {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-6);
+  }
+
+  .footer-links-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  .footer-bottom {
+    flex-direction: column;
+    gap: var(--space-3);
+    text-align: left;
+    align-items: flex-start;
+  }
+
+  .page-title-bar h1 {
+    font-size: var(--text-2xl);
+  }
+
+  /* Stats row scrolls horizontally on small screens */
+  .grid-4 {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ── Tablets & below (up to 768px) ───────────────────────────── */
+@media (max-width: 768px) {
+  /* Header: hide desktop nav, show hamburger */
+  .header-nav {
+    display: none;
+  }
+
+  .mobile-menu-toggle {
+    display: flex;
+  }
+
+  .mobile-nav-overlay {
+    display: block;
+  }
+
+  .mobile-nav {
+    display: flex;
+  }
+
+  /* Hide user name in header, keep avatar */
+  .user-menu-name,
+  .user-menu-role {
+    display: none;
+  }
+
+  /* Sidebar: hidden on mobile */
+  .sidebar {
+    display: none;
+  }
+
+  .layout-with-sidebar {
+    flex-direction: column;
+  }
+
+  .sidebar-content-area {
+    padding: var(--space-4);
+  }
+
+  /* Grid adjustments */
+  .grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+
+  .section-header h2 {
+    font-size: var(--text-3xl);
+  }
+}
+
+
+/* ── Small Desktop (up to 1024px) ────────────────────────────── */
+@media (max-width: 1024px) {
+  .grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+
+  /* Reduce sidebar width */
+  .sidebar {
+    width: 240px;
+  }
+}
+
+
+/* ── Large Desktop (1280px and up) ───────────────────────────── */
+@media (min-width: 1280px) {
+  .container {
+    padding: 0 var(--space-8);
+  }
+}
+
+
+/* ── Print Styles ────────────────────────────────────────────── */
+@media print {
+  .header,
+  .footer,
+  .sidebar,
+  .mobile-nav,
+  .mobile-nav-overlay,
+  .toast-container,
+  .header-sos-btn {
+    display: none !important;
+  }
+
+  .main-content {
+    margin-top: 0;
+  }
+
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+
+  .card,
+  .card-solid {
+    border: 1px solid #ddd;
+    box-shadow: none;
+    background: #ffffff;
+  }
+}
