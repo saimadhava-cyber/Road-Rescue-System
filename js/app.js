@@ -163,6 +163,96 @@
   // Detailed form validation and accessible password toggles
   // are encapsulated in js/auth.js.
 
+  // ── Progressive Web App (PWA): Service Worker & Install Flow ─
+  function initPwa() {
+    // 1. Service Worker Registration
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js')
+          .then(function (registration) {
+            console.log('[PWA] Service Worker registered with scope:', registration.scope);
+            registration.addEventListener('updatefound', function () {
+              var installingWorker = registration.installing;
+              if (installingWorker) {
+                installingWorker.addEventListener('statechange', function () {
+                  if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    console.log('[PWA] New version available; will activate on next refresh.');
+                  }
+                });
+              }
+            });
+          })
+          .catch(function (error) {
+            console.warn('[PWA] Service Worker registration failed:', error);
+          });
+      });
+    }
+
+    // 2. Install Prompt Controls
+    var deferredInstallPrompt = null;
+    var installBanner = document.getElementById('pwa-install-banner');
+    var installBtn = document.getElementById('pwa-install-btn');
+    var installDismissBtn = document.getElementById('pwa-install-dismiss-btn');
+    var mobileNavInstallBtn = document.getElementById('mobile-nav-install-btn');
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+
+      if (mobileNavInstallBtn) {
+        mobileNavInstallBtn.style.display = 'flex';
+        mobileNavInstallBtn.classList.remove('hidden');
+      }
+
+      var lastDismissed = localStorage.getItem('pwa_install_dismissed');
+      var isDismissedRecent = lastDismissed && (Date.now() - parseInt(lastDismissed, 10) < 7 * 24 * 60 * 60 * 1000);
+      if (installBanner && !isDismissedRecent) {
+        installBanner.classList.remove('hidden');
+      }
+    });
+
+    function triggerInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.then(function (choiceResult) {
+        if (choiceResult && choiceResult.outcome === 'accepted') {
+          console.log('[PWA] User accepted installation prompt');
+        } else {
+          console.log('[PWA] User dismissed installation prompt');
+        }
+        deferredInstallPrompt = null;
+        if (installBanner) installBanner.classList.add('hidden');
+        if (mobileNavInstallBtn) {
+          mobileNavInstallBtn.style.display = 'none';
+          mobileNavInstallBtn.classList.add('hidden');
+        }
+      });
+    }
+
+    if (installBtn) {
+      installBtn.addEventListener('click', triggerInstall);
+    }
+    if (mobileNavInstallBtn) {
+      mobileNavInstallBtn.addEventListener('click', triggerInstall);
+    }
+    if (installDismissBtn) {
+      installDismissBtn.addEventListener('click', function () {
+        if (installBanner) installBanner.classList.add('hidden');
+        localStorage.setItem('pwa_install_dismissed', String(Date.now()));
+      });
+    }
+
+    window.addEventListener('appinstalled', function () {
+      console.log('[PWA] Road Rescue System successfully installed.');
+      deferredInstallPrompt = null;
+      if (installBanner) installBanner.classList.add('hidden');
+      if (mobileNavInstallBtn) {
+        mobileNavInstallBtn.style.display = 'none';
+        mobileNavInstallBtn.classList.add('hidden');
+      }
+    });
+  }
+
   // ── Application Initialization ──────────────────────────────
   function initApp() {
     if (window.RoadRescue.navigation) {
@@ -174,8 +264,9 @@
     if (window.RoadRescue.dashboard) {
       window.RoadRescue.dashboard.init();
     }
+    initPwa();
     console.log('%c🚗 Road Rescue System', 'font-size: 20px; font-weight: bold; color: #f59e0b;');
-    console.log('%cModular frontend architecture loaded. (Toast, Modal, Navigation, Auth, Dashboard, App Bootstrap)', 'color: #94a3b8;');
+    console.log('%cModular frontend architecture loaded. (Toast, Modal, Navigation, Auth, Dashboard, PWA, App Bootstrap)', 'color: #94a3b8;');
   }
 
   if (document.readyState === 'loading') {

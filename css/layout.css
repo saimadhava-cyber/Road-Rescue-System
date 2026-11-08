@@ -316,14 +316,16 @@
   border-left: 1px solid var(--color-border-default);
   z-index: calc(var(--z-overlay) + 1);
   transform: translateX(100%);
-  transition: transform var(--transition-base);
+  transition: transform var(--transition-base), visibility var(--transition-base);
   display: none;
+  visibility: hidden;
   flex-direction: column;
   overflow-y: auto;
 }
 
 .mobile-nav.active {
   transform: translateX(0);
+  visibility: visible;
 }
 
 .mobile-nav-header {
