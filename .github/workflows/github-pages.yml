@@ -1,0 +1,45 @@
+name: Deploy GitHub Pages Landing Site
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'github-pages/**'
+      - '.github/workflows/github-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publish github-pages/ to GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Verify github-pages Landing Page Exists
+        run: test -f github-pages/index.html
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload github-pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: 'github-pages'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

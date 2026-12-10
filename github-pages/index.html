@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Road Rescue System — 24/7 GPS-powered roadside assistance, verified service provider dispatch, OpenStreetMap nearby business discovery, and Progressive Web App platform.">
+  <meta name="theme-color" content="#0f172a">
+  <title>Road Rescue System — Project Overview &amp; Live Portal</title>
+  <style>
+    :root {
+      --bg-primary: #0b1120;
+      --bg-secondary: #0f172a;
+      --bg-card: rgba(30, 41, 59, 0.72);
+      --border: rgba(148, 163, 184, 0.18);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --blue: #3b82f6;
+      --blue-glow: rgba(59, 130, 246, 0.25);
+      --amber: #f59e0b;
+      --green: #22c55e;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(59, 130, 246, 0.16), transparent 42%),
+        radial-gradient(circle at 85% 20%, rgba(245, 158, 11, 0.12), transparent 38%),
+        linear-gradient(180deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+      color: var(--text-primary);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      background: rgba(11, 17, 32, 0.85);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 68px;
+      flex-wrap: wrap;
+      padding: 10px 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--blue), #2563eb);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px var(--blue-glow);
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+    }
+
+    .nav-links a:hover {
+      color: var(--text-primary);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      color: #ffffff;
+      box-shadow: 0 8px 24px var(--blue-glow);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 28px rgba(59, 130, 246, 0.35);
+    }
+
+    .btn-outline {
+      background: rgba(30, 41, 59, 0.65);
+      border-color: var(--border);
+      color: var(--text-primary);
+    }
+
+    .btn-outline:hover {
+      border-color: rgba(148, 163, 184, 0.42);
+      background: rgba(30, 41, 59, 0.95);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 68px 0 48px;
+      text-align: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px solid rgba(59, 130, 246, 0.28);
+      margin-bottom: 20px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      display: inline-block;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 4.5vw, 3.25rem);
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      margin-bottom: 18px;
+    }
+
+    .hero-sub {
+      max-width: 720px;
+      margin: 0 auto 30px;
+      color: var(--text-secondary);
+      font-size: 1.06rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    /* Sections */
+    section {
+      padding: 44px 0;
+    }
+
+    .section-title {
+      font-size: 1.65rem;
+      margin-bottom: 8px;
+      letter-spacing: -0.015em;
+    }
+
+    .section-desc {
+      color: var(--text-muted);
+      margin-bottom: 26px;
+      max-width: 700px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .card:hover {
+      border-color: rgba(96, 165, 250, 0.35);
+      transform: translateY(-2px);
+    }
+
+    .card-tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--amber);
+      margin-bottom: 8px;
+    }
+
+    .card h3 {
+      font-size: 1.1rem;
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+    }
+
+    /* Tech pills */
+    .tech-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .tech-badge {
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    /* QA Stats */
+    .qa-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .qa-card {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.78), rgba(15, 23, 42, 0.86));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .qa-metric {
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: #60a5fa;
+      margin-bottom: 4px;
+    }
+
+    .qa-label {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .qa-note {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      margin-top: 40px;
+      padding: 28px 0 40px;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .hero {
+        padding: 44px 0 28px;
+      }
+
+      .nav-links {
+        display: none;
+      }
+
+      .btn {
+        width: 100%;
+      }
+
+      .topbar .btn {
+        width: auto;
+        padding: 9px 14px;
+        font-size: 0.86rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-badge" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+          </svg>
+        </span>
+        <span>Road Rescue System</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Page navigation">
+        <a href="#features">Features</a>
+        <a href="#architecture">Technologies</a>
+        <a href="#testing">QA &amp; Security</a>
+      </nav>
+
+      <a href="https://road-rescue-system.onrender.com" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+        Launch Application
+      </a>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <section class="hero">
+      <div class="pill">
+        <span class="dot" aria-hidden="true"></span>
+        <span>Live Full-Stack PWA &bull; Deployed on Render &amp; Supabase</span>
+      </div>
+      <h1>24/7 Real-Time Roadside Assistance &amp; Dispatch Platform</h1>
+      <p class="hero-sub">
+        Road Rescue System connects stranded motorists with verified towing, tyre repair, battery assistance, fuel delivery, and mechanical recovery providers using live GPS coordinates, role-based Supabase dispatch workflows, and OpenStreetMap nearby business discovery.
+      </p>
+      <div class="hero-actions">
+        <a href="https://road-rescue-system.onrender.com" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+          Launch Application &rarr;
+        </a>
+        <a href="https://github.com/saimadhava-cyber/Road-Rescue-System" class="btn btn-outline" target="_blank" rel="noopener noreferrer">
+          View GitHub Repository
+        </a>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2 class="section-title">Core Platform Capabilities</h2>
+      <p class="section-desc">
+        Engineered with dedicated role-isolated portals for Drivers, Service Providers, and System Administrators.
+      </p>
+      <div class="grid">
+        <article class="card">
+          <span class="card-tag">Driver Portal</span>
+          <h3>Instant GPS Rescue Requests</h3>
+          <p>Detect device GPS or pin breakdown coordinates on an interactive Leaflet map, manage registered vehicles, and track live ticket status transitions.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">Nearby Discovery</span>
+          <h3>Verified Partners &amp; OpenStreetMap</h3>
+          <p>Discover verified Road Rescue dispatch partners alongside real-world OpenStreetMap listings within 15 km via resilient multi-mirror proxy routing.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">Provider Portal</span>
+          <h3>Atomic Dispatch Console</h3>
+          <p>Service stations review incoming requests, toggle live availability, accept dispatches with arrival ETAs via atomic RPC locking, and manage jobs.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">Admin &amp; PWA</span>
+          <h3>Governance &amp; Android Installability</h3>
+          <p>Administrators vet and approve partner applications with canonical OSM linking, packaged as a mobile-responsive installable Android Progressive Web App.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <h2 class="section-title">Technology Stack</h2>
+      <p class="section-desc">
+        Zero-bloat architecture combining a modular Vanilla JS frontend with PostgreSQL Row Level Security and Node.js proxy services.
+      </p>
+      <div class="tech-list">
+        <span class="tech-badge">HTML5 &amp; Responsive CSS3</span>
+        <span class="tech-badge">Modular Vanilla JavaScript</span>
+        <span class="tech-badge">Node.js HTTP &amp; Proxy Server</span>
+        <span class="tech-badge">Supabase Auth &amp; PostgreSQL</span>
+        <span class="tech-badge">PostgreSQL RLS &amp; SECURITY DEFINER RPCs</span>
+        <span class="tech-badge">Leaflet.js Interactive Maps</span>
+        <span class="tech-badge">OpenStreetMap Nominatim &amp; Overpass API</span>
+        <span class="tech-badge">Progressive Web App (Service Worker + Manifest)</span>
+        <span class="tech-badge">Render Cloud Hosting</span>
+      </div>
+    </section>
+
+    <section id="testing">
+      <h2 class="section-title">Automated QA, Security &amp; Load Verification</h2>
+      <p class="section-desc">
+        Continuously validated through four independent GitHub Actions pipelines generating auditable Excel deliverables.
+      </p>
+      <div class="qa-grid">
+        <div class="qa-card">
+          <div class="qa-metric">319 / 319</div>
+          <div class="qa-label">Selenium Web E2E Suite</div>
+          <div class="qa-note">Headless Chrome automation covering auth, vehicles, rescue dispatches, OSM discovery, responsive views, and PWA checks.</div>
+        </div>
+        <div class="qa-card">
+          <div class="qa-metric">278 / 278</div>
+          <div class="qa-label">Appium Android Emulator Suite</div>
+          <div class="qa-note">Executed on Android 14 (API 34) Emulator with UiAutomator2 &amp; ChromeDriver across touch and mobile browser flows.</div>
+        </div>
+        <div class="qa-card">
+          <div class="qa-metric">94 / 100</div>
+          <div class="qa-label">Security &amp; DevSecOps Review</div>
+          <div class="qa-note">SAST, local DAST, Gitleaks secret scanning, Semgrep, Trivy, CSP, origin-scoped CORS, and SRI verification.</div>
+        </div>
+        <div class="qa-card">
+          <div class="qa-metric">100 VUs</div>
+          <div class="qa-label">k6 Baseline Load Testing</div>
+          <div class="qa-note">Isolated 60-second constant load benchmark verifying sub-10ms latency and 0% error rate across shell and proxy routes.</div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>Road Rescue System &bull; Project Showcase</span>
+      <span>
+        Live App:
+        <a href="https://road-rescue-system.onrender.com" target="_blank" rel="noopener noreferrer" style="color: #60a5fa; text-decoration: underline;">
+          road-rescue-system.onrender.com
+        </a>
+      </span>
+    </footer>
+  </main>
+</body>
+</html>
