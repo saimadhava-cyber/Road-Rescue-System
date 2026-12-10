@@ -17,6 +17,8 @@ module.exports = {
   reportJsonPath: path.resolve(__dirname, '..', 'reports', 'appium-results.json'),
   androidBrowserCapabilities: {
     platformName: 'Android',
+    webSocketUrl: false,
+    'wdio:enforceWebDriverClassic': true,
     'appium:automationName': 'UiAutomator2',
     'appium:deviceName': process.env.ANDROID_DEVICE_NAME || 'Android Emulator',
     'appium:platformVersion': process.env.ANDROID_PLATFORM_VERSION || '14',
@@ -32,6 +34,8 @@ module.exports = {
   },
   installedPwaCapabilities: {
     platformName: 'Android',
+    webSocketUrl: false,
+    'wdio:enforceWebDriverClassic': true,
     'appium:automationName': 'UiAutomator2',
     'appium:deviceName': process.env.ANDROID_DEVICE_NAME || 'Android Emulator',
     'appium:platformVersion': process.env.ANDROID_PLATFORM_VERSION || '14',
