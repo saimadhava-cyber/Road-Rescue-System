@@ -50,7 +50,7 @@ jobs:
         run: |
           npm ci
           npm install -g appium@2.11.5
-          appium driver install uiautomator2
+          appium driver install uiautomator2@3.9.4
 
       - name: Run Appium Mobile E2E Suite Inside Android Emulator
         id: appium_run

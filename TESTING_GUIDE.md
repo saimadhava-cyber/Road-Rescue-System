@@ -35,7 +35,7 @@ The Road Rescue System QA automation suite validates all layers of the applicati
 - **Appium v2** + **UiAutomator2 driver** + ChromeDriver autodownload:
   ```bash
   npm install -g appium@2.11.5
-  appium driver install uiautomator2
+  appium driver install uiautomator2@3.9.4
   appium --address 127.0.0.1 --port 4723 --allow-insecure chromedriver_autodownload
   ```
 
