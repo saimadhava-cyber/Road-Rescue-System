@@ -47,6 +47,7 @@ async function main() {
       }
     } else {
       // Start local app server for emulator access (10.0.2.2)
+      process.env.ENABLE_TEST_FIXTURES = 'true';
       server = http.createServer(handleRequest);
       await new Promise((res, rej) => {
         server.on('error', rej);

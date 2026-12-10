@@ -18,7 +18,7 @@ permissions:
 jobs:
   appium-mobile-e2e:
     name: Android Emulator + Appium UiAutomator2 Suite
-    runs-on: macos-14
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'run-mobile')
 
@@ -38,6 +38,14 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
+      - name: Enable KVM Hardware Acceleration for Android Emulator
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+
       - name: Install Test Dependencies & Appium 2
         run: |
           npm ci
@@ -56,16 +64,6 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            nohup node -e "const http=require('http'),{handleRequest}=require('./scratch/serve.js');http.createServer(handleRequest).listen(8096,'0.0.0.0',()=>console.log('App server listening on 8096'));" > /tmp/app-server.log 2>&1 &
-            SERVER_PID=$!
-            for i in $(seq 1 30); do
-              if curl -fsS http://127.0.0.1:8096/ >/dev/null; then
-                echo "App server ready"
-                break
-              fi
-              sleep 1
-            done
-
             nohup appium --address 127.0.0.1 --port 4723 --allow-insecure chromedriver_autodownload > /tmp/appium.log 2>&1 &
             APPIUM_PID=$!
             for i in $(seq 1 30); do
@@ -76,6 +74,8 @@ jobs:
               sleep 1
             done
 
+            NODE_ENV=test \
+            ENABLE_TEST_FIXTURES=true \
             APPIUM_HOST=127.0.0.1 \
             APPIUM_PORT=4723 \
             APPIUM_BASE_URL=http://10.0.2.2:8096 \
@@ -84,7 +84,6 @@ jobs:
             EXIT_CODE=$?
 
             kill $APPIUM_PID || true
-            kill $SERVER_PID || true
             exit $EXIT_CODE
 
       - name: Ensure Appium Excel Report Generated Even If Emulator Blocked
