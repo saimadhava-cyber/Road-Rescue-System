@@ -63,28 +63,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            nohup appium --address 127.0.0.1 --port 4723 --allow-insecure chromedriver_autodownload > /tmp/appium.log 2>&1 &
-            APPIUM_PID=$!
-            for i in $(seq 1 30); do
-              if curl -fsS http://127.0.0.1:4723/status >/dev/null; then
-                echo "Appium server ready"
-                break
-              fi
-              sleep 1
-            done
-
-            NODE_ENV=test \
-            ENABLE_TEST_FIXTURES=true \
-            APPIUM_HOST=127.0.0.1 \
-            APPIUM_PORT=4723 \
-            APPIUM_BASE_URL=http://10.0.2.2:8096 \
-            REQUIRE_APPIUM_EXECUTION=true \
-            node appium-tests/run-all.js
-            EXIT_CODE=$?
-
-            kill $APPIUM_PID || true
-            exit $EXIT_CODE
+          script: tr -d '\r' < .github/scripts/run-appium-ci.sh | bash -s
 
       - name: Ensure Appium Excel Report Generated Even If Emulator Blocked
         if: always()
