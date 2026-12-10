@@ -283,17 +283,18 @@
     var submitBtn = document.getElementById('admin-register-submit-btn');
     var submitText = document.getElementById('admin-register-submit-text');
 
-    function showBanner(title, message, isSuccess) {
+    function showBanner(title, message, isSuccess, allowTrustedHtml) {
       if (!bannerContainer) return;
       var alertClass = isSuccess ? 'form-alert-banner success' : 'form-alert-banner error';
       var icon = isSuccess
         ? '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
         : '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
 
+      var renderedMessage = allowTrustedHtml === true ? String(message || '') : escapeHtml(message);
       bannerContainer.innerHTML =
         '<div class="' + alertClass + '" role="alert">' +
           icon +
-          '<div><strong>' + escapeHtml(title) + '</strong><br>' + message + '</div>' +
+          '<div><strong>' + escapeHtml(title) + '</strong><br>' + renderedMessage + '</div>' +
         '</div>';
       bannerContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
@@ -394,7 +395,7 @@
             '<a href="#/portal-select" class="btn btn-outline btn-sm">Return to Portals</a>' +
           '</div>';
 
-        showBanner('Admin Account Registered — Approval Required', successHtml, true);
+        showBanner('Admin Account Registered — Approval Required', successHtml, true, true);
 
         if (window.RoadRescue.toast) {
           window.RoadRescue.toast.show({

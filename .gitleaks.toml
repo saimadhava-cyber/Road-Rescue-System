@@ -1,0 +1,19 @@
+title = "Road Rescue System Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Exclude third-party QA node_modules, generated reports, and intentionally public Supabase publishable client keys protected by RLS"
+paths = [
+  '''node_modules''',
+  '''Vulnerability Test Results''',
+  '''Test Reports''',
+  '''selenium-tests[\\/]reports''',
+  '''appium-tests[\\/]reports''',
+  '''performance-tests[\\/]reports''',
+  '''security-tests[\\/]reports'''
+]
+regexes = [
+  '''sb_publishable_[A-Za-z0-9_-]+'''
+]

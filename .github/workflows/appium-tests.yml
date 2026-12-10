@@ -1,0 +1,141 @@
+name: Appium Mobile E2E Tests (Android Chrome & PWA)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: 'Android Emulator API Level'
+        required: false
+        default: '34'
+
+permissions:
+  contents: read
+
+jobs:
+  appium-mobile-e2e:
+    name: Android Emulator + Appium UiAutomator2 Suite
+    runs-on: macos-14
+    timeout-minutes: 45
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'run-mobile')
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install Test Dependencies & Appium 2
+        run: |
+          npm ci
+          npm install -g appium@2.11.5
+          appium driver install uiautomator2
+
+      - name: Run Appium Mobile E2E Suite Inside Android Emulator
+        id: appium_run
+        uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        with:
+          api-level: ${{ github.event.inputs.api_level || '34' }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            nohup node -e "const http=require('http'),{handleRequest}=require('./scratch/serve.js');http.createServer(handleRequest).listen(8096,'0.0.0.0',()=>console.log('App server listening on 8096'));" > /tmp/app-server.log 2>&1 &
+            SERVER_PID=$!
+            for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:8096/ >/dev/null; then
+                echo "App server ready"
+                break
+              fi
+              sleep 1
+            done
+
+            nohup appium --address 127.0.0.1 --port 4723 --allow-insecure chromedriver_autodownload > /tmp/appium.log 2>&1 &
+            APPIUM_PID=$!
+            for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:4723/status >/dev/null; then
+                echo "Appium server ready"
+                break
+              fi
+              sleep 1
+            done
+
+            APPIUM_HOST=127.0.0.1 \
+            APPIUM_PORT=4723 \
+            APPIUM_BASE_URL=http://10.0.2.2:8096 \
+            REQUIRE_APPIUM_EXECUTION=true \
+            node appium-tests/run-all.js
+            EXIT_CODE=$?
+
+            kill $APPIUM_PID || true
+            kill $SERVER_PID || true
+            exit $EXIT_CODE
+
+      - name: Ensure Appium Excel Report Generated Even If Emulator Blocked
+        if: always()
+        run: |
+          if [ ! -f "appium-tests/reports/appium-test-report.xlsx" ]; then
+            REQUIRE_APPIUM_EXECUTION=false node appium-tests/run-all.js
+          fi
+
+      - name: Generate GitHub Actions Job Summary
+        if: always()
+        run: |
+          echo "## Appium Mobile E2E Test Summary" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "appium-tests/reports/appium-results.json" ]; then
+            node -e "
+              const r = require('./appium-tests/reports/appium-results.json');
+              const s = r.summary;
+              console.log('| Metric | Value |');
+              console.log('|---|---|');
+              console.log('| Execution Mode | ' + (r.environment && r.environment.mode ? r.environment.mode : 'Unknown') + ' |');
+              console.log('| Total Discovered | ' + s.total + ' |');
+              console.log('| Passed | ' + s.passed + ' |');
+              console.log('| Failed | ' + s.failed + ' |');
+              console.log('| Skipped / Blocked | ' + (s.skipped + s.blocked) + ' |');
+              console.log('| Pass Rate | ' + s.passRate + '% |');
+            " >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Appium results JSON not generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Appium Test Reports & Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-test-reports
+          path: |
+            appium-tests/reports/appium-test-report.xlsx
+            appium-tests/reports/appium-results.json
+            /tmp/appium.log
+            /tmp/app-server.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Cleanup Background Processes
+        if: always()
+        run: |
+          pkill -f "appium" || true
+          pkill -f "scratch/serve.js" || true
+
+      - name: Fail Workflow on Appium Execution Failure
+        if: steps.appium_run.outcome != 'success'
+        run: |
+          echo "Appium mobile E2E run failed or blocked. Inspect appium-test-reports artifact."
+          exit 1

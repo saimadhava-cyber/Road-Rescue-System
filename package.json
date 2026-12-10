@@ -1,0 +1,20 @@
+{
+  "name": "road-rescue-system-qa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Automated QA, Selenium, Appium, Security, and Performance Testing Suite for Road Rescue System",
+  "scripts": {
+    "serve": "node scratch/serve.js",
+    "test:selenium": "node selenium-tests/run-all.js",
+    "test:appium": "node appium-tests/run-all.js",
+    "test:security": "node security-tests/run-security-audit.js",
+    "test:perf": "node performance-tests/run-performance.js",
+    "report:master": "node scripts/generate-master-report.js"
+  },
+  "devDependencies": {
+    "selenium-webdriver": "^4.27.0",
+    "webdriverio": "^9.4.0",
+    "exceljs": "^4.4.0",
+    "js-yaml": "^4.1.0"
+  }
+}

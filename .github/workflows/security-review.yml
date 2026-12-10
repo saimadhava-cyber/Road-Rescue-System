@@ -1,0 +1,151 @@
+name: Backend & Frontend Security Review
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  security-events: write
+
+jobs:
+  dependency-review:
+    name: GitHub Dependency Review (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      - name: Dependency Review Action
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: critical
+
+  security-audit:
+    name: SAST, DAST, Secrets & Vulnerability Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run npm audit (JSON)
+        id: npm_audit
+        continue-on-error: true
+        run: |
+          mkdir -p "security-tests/reports"
+          npm audit --json > "security-tests/reports/ci-npm-audit.json" || true
+
+      - name: Run Gitleaks Secret Scan
+        id: gitleaks_scan
+        continue-on-error: true
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+      - name: Run Semgrep SAST Scan
+        id: semgrep_scan
+        continue-on-error: true
+        uses: returntocorp/semgrep-action@v1
+        with:
+          config: p/javascript p/security-audit p/owasp-top-ten
+        env:
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+
+      - name: Run Trivy Filesystem Vulnerability Scan
+        id: trivy_scan
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'json'
+          output: 'security-tests/reports/trivy-fs.json'
+          ignore-unfixed: true
+
+      - name: Run Road Rescue Security Assessment & Generate Excel Workbooks
+        id: sec_audit
+        continue-on-error: true
+        env:
+          SECURITY_PORT: '8099'
+        run: node security-tests/run-security-audit.js
+
+      - name: Evaluate Vulnerability Gate & Scanner Status
+        id: gate
+        if: always()
+        run: |
+          node -e "
+            const fs = require('fs');
+            const summaryPath = 'security-tests/reports/security-summary.json';
+            if (!fs.existsSync(summaryPath)) {
+              console.error('Missing security-summary.json — audit execution error');
+              process.exit(2);
+            }
+            const s = JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
+            console.log('Confirmed Critical Findings:', s.sevCounts.Critical);
+            console.log('Confirmed High Findings:', s.sevCounts.High);
+            console.log('Security Score:', s.securityScore + '/100');
+            if ((s.sevCounts.Critical || 0) > 0) {
+              console.error('CRITICAL vulnerability gate triggered.');
+              process.exit(1);
+            }
+          "
+
+      - name: Generate GitHub Actions Security Summary
+        if: always()
+        run: |
+          echo "## Road Rescue Security Assessment Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Semgrep Step: \`${{ steps.semgrep_scan.outcome }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Trivy Step: \`${{ steps.trivy_scan.outcome }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Gitleaks Step: \`${{ steps.gitleaks_scan.outcome }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Custom SAST/DAST Step: \`${{ steps.sec_audit.outcome }}\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "security-tests/reports/security-summary.json" ]; then
+            node -e "
+              const s = require('./security-tests/reports/security-summary.json');
+              console.log('\n| Severity | Count |');
+              console.log('|---|---|');
+              for (const k of ['Critical','High','Medium','Low','Info']) {
+                console.log('| ' + k + ' | ' + (s.sevCounts[k] || 0) + ' |');
+              }
+              console.log('| **Overall Score** | **' + s.securityScore + ' / 100** |');
+            " >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Security Reports & Findings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-test-reports
+          path: |
+            Vulnerability Test Results/
+            security-tests/reports/security-summary.json
+            security-tests/reports/trivy-fs.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Cleanup Background Processes
+        if: always()
+        run: pkill -f "scratch/serve.js" || true
+
+      - name: Fail Only on Confirmed Critical Findings or Audit Crash
+        if: steps.gate.outcome != 'success'
+        run: |
+          echo "Security gate blocked: confirmed Critical findings detected or security-summary.json failed to generate."
+          exit 1

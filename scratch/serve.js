@@ -186,13 +186,91 @@ const EESL_TEST_FIXTURE = {
   }
 };
 
+// Origin allowlist for CORS protection (SEC-004)
+const EXTRA_ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
+
+function getAllowedCorsOrigin(req) {
+  const origin = req && req.headers && req.headers.origin;
+  if (!origin) return null;
+  if (origin === 'https://road-rescue-system.onrender.com') return origin;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return origin;
+  if (EXTRA_ALLOWED_ORIGINS.includes(origin)) return origin;
+  return null;
+}
+
+function applyCorsHeaders(req, res) {
+  const allowedOrigin = getAllowedCorsOrigin(req);
+  res.setHeader('Vary', 'Origin');
+  if (allowedOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, Authorization, User-Agent, X-RoadRescue-Test-Fixture, X-Bypass-Cache');
+  }
+  return allowedOrigin;
+}
+
+const APP_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com",
+  "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://overpass-api.de https://lz4.overpass-api.de https://z.overpass-api.de https://overpass.kumi.systems https://overpass.openstreetmap.ru",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "object-src 'none'"
+].join('; ');
+
+function applySecurityHeaders(res, isHtmlDocument) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), payment=(), geolocation=(self)');
+  if (isHtmlDocument) {
+    res.setHeader('Content-Security-Policy', APP_CSP);
+  }
+}
+
+function isTestFixturesEnabled() {
+  return process.env.ENABLE_TEST_FIXTURES === 'true' &&
+    process.env.NODE_ENV !== 'production' &&
+    !process.env.RENDER &&
+    !process.env.RENDER_SERVICE_ID;
+}
+
+// Per-IP sliding-window rate limiter for external /api/overpass calls (SEC-004)
+const PROXY_RATE_WINDOW_MS = 60 * 1000;
+const PROXY_RATE_LIMIT = 45;
+const proxyRateBuckets = new Map();
+
+function checkProxyRateLimit(req) {
+  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || 'unknown';
+  const now = Date.now();
+  let bucket = proxyRateBuckets.get(ip);
+  if (!bucket || now - bucket.windowStart >= PROXY_RATE_WINDOW_MS) {
+    bucket = { windowStart: now, count: 0 };
+    proxyRateBuckets.set(ip, bucket);
+  }
+  bucket.count += 1;
+  return bucket.count <= PROXY_RATE_LIMIT;
+}
+
 function handleRequest(req, res) {
-  // Global CORS headers for API and static files
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, Authorization, User-Agent, X-RoadRescue-Test-Fixture');
+  const reqOrigin = req && req.headers && req.headers.origin;
+  const allowedOrigin = applyCorsHeaders(req, res);
+  applySecurityHeaders(res, false);
 
   if (req.method === 'OPTIONS') {
+    if (reqOrigin && !allowedOrigin) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'CORS origin not permitted' }));
+      return;
+    }
     res.writeHead(204);
     res.end();
     return;
@@ -253,14 +331,22 @@ function handleRequest(req, res) {
       // Check for diagnostic bypass request (disables memory cache and fixtures)
       const bypassCache = urlObj.searchParams.has('nocache') || req.headers['x-bypass-cache'] === 'true' || process.env.DIAGNOSTIC_BYPASS_CACHE === 'true';
 
-      // Check for explicit test fixture request (strictly isolated for automated tests)
-      const testFixture = (!bypassCache) && (urlObj.searchParams.get('test_fixture') || req.headers['x-roadrescue-test-fixture']);
+      // Check for explicit test fixture request (strictly disabled in production / Render; requires isolated test env)
+      const testFixture = (isTestFixturesEnabled() && !bypassCache) && (urlObj.searchParams.get('test_fixture') || req.headers['x-roadrescue-test-fixture']);
       if (testFixture === 'eesl') {
         res.writeHead(200, {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*'
+          'Content-Type': 'application/json'
         });
         res.end(JSON.stringify({ version: 0.6, elements: [EESL_TEST_FIXTURE] }));
+        return;
+      }
+
+      if (!checkProxyRateLimit(req)) {
+        res.writeHead(429, {
+          'Content-Type': 'application/json',
+          'Retry-After': '60'
+        });
+        res.end(JSON.stringify({ error: 'Too many directory lookup requests. Please wait a moment and retry.', condition: 'D', elements: [] }));
         return;
       }
 
@@ -277,7 +363,6 @@ function handleRequest(req, res) {
           console.log(`[OSM Proxy] ⚡ Cache HIT for query (${queryData.length} chars)`);
           res.writeHead(200, {
             'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
             'Cache-Control': 'public, max-age=180',
             'X-Proxy-Cache': 'HIT'
           });
@@ -312,7 +397,6 @@ function handleRequest(req, res) {
             if (!res.headersSent && !clientAbortController.signal.aborted) {
               res.writeHead(200, {
                 'Content-Type': 'application/json',
-                'Access-Control-Allow-Origin': '*',
                 'Cache-Control': 'public, max-age=180',
                 'X-Overpass-Upstream': 'https://nominatim.openstreetmap.org/search',
                 'X-Directory-Provider': 'OpenStreetMap-Nominatim-Engine',
@@ -445,7 +529,6 @@ function handleRequest(req, res) {
               if (!res.headersSent && !clientAbortController.signal.aborted) {
                 res.writeHead(200, {
                   'Content-Type': 'application/json',
-                  'Access-Control-Allow-Origin': '*',
                   'Cache-Control': (rawCount > 0 && !bypassCache) ? 'public, max-age=180' : 'no-cache, no-store, must-revalidate',
                   'X-Overpass-Upstream': ep,
                   'X-Request-ID': reqId
@@ -495,15 +578,15 @@ function handleRequest(req, res) {
 
       // If all upstream mirrors failed or deadline exceeded
       if (!res.headersSent && !clientAbortController.signal.aborted) {
-        console.error(`[OSM Proxy] ✗ All upstream mirrors failed. Status: ${lastStatusCode}. Last error: ${lastError ? lastError.message : 'Unknown'}`);
+        console.error(`[OSM Proxy] ✗ All upstream mirrors failed (${reqId}). Status: ${lastStatusCode}. Last error: ${lastError ? lastError.message : 'Unknown'}`);
         res.writeHead(lastStatusCode, {
           'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
-          'Cache-Control': 'no-cache, no-store, must-revalidate'
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'X-Request-ID': reqId
         });
         res.end(JSON.stringify({
           error: 'External OpenStreetMap directory is temporarily unreachable. Directory mirrors are currently busy or unreachable.',
-          details: lastError ? lastError.message : 'All upstreams unavailable',
+          requestId: reqId,
           condition: 'D',
           elements: []
         }));
@@ -535,6 +618,10 @@ function handleRequest(req, res) {
       'Content-Type': contentType,
       'Cache-Control': 'no-cache, no-store, must-revalidate'
     };
+
+    if (ext === '.html') {
+      applySecurityHeaders(res, true);
+    }
 
     if (filePath.endsWith('sw.js')) {
       headers['Service-Worker-Allowed'] = '/';

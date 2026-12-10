@@ -60,32 +60,43 @@
    */
   function showToast(options) {
     if (!options) return;
-    var type = options.type || 'info';
+    var allowedTypes = { success: true, danger: true, error: true, warning: true, info: true };
+    var rawType = String(options.type || 'info');
+    var safeType = allowedTypes[rawType] ? (rawType === 'error' ? 'danger' : rawType) : 'info';
     var duration = typeof options.duration === 'number' ? options.duration : 4500;
     var targetContainer = getContainer();
 
     var toast = document.createElement('div');
-    toast.className = 'toast toast-' + type;
+    toast.className = 'toast toast-' + safeType;
     toast.setAttribute('role', 'status');
     toast.setAttribute('aria-live', 'polite');
 
     var iconSvg =
       '<svg class="toast-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-      (iconPaths[type] || iconPaths.info) +
+      (iconPaths[safeType] || iconPaths.info) +
       '</svg>';
-
-    var contentHtml =
-      '<div class="toast-content">' +
-      '<div class="toast-title">' + (options.title || 'Notification') + '</div>' +
-      (options.message ? '<div class="toast-message">' + options.message + '</div>' : '') +
-      '</div>';
 
     var closeBtnHtml =
       '<button class="toast-close" type="button" aria-label="Close notification">' +
       '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
       '</button>';
 
-    toast.innerHTML = iconSvg + contentHtml + closeBtnHtml;
+    // Static trusted chrome only; user/upstream text is assigned via textContent to prevent DOM XSS
+    toast.innerHTML = iconSvg + '<div class="toast-content"></div>' + closeBtnHtml;
+
+    var contentEl = toast.querySelector('.toast-content');
+    var titleEl = document.createElement('div');
+    titleEl.className = 'toast-title';
+    titleEl.textContent = options.title != null ? String(options.title) : 'Notification';
+    contentEl.appendChild(titleEl);
+
+    if (options.message) {
+      var msgEl = document.createElement('div');
+      msgEl.className = 'toast-message';
+      msgEl.textContent = String(options.message);
+      contentEl.appendChild(msgEl);
+    }
+
     targetContainer.appendChild(toast);
 
     var closeBtn = toast.querySelector('.toast-close');

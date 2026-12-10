@@ -1,0 +1,91 @@
+name: Selenium Web E2E Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selenium-e2e:
+    name: Headless Chrome E2E Suite (300+ Cases)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Google Chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+
+      - name: Install Test Dependencies
+        run: npm ci
+
+      - name: Verify Application Entry & Local Readiness Check
+        run: |
+          node -e "const http=require('http'),{handleRequest}=require('./scratch/serve.js');const s=http.createServer(handleRequest);s.listen(8095,'127.0.0.1',()=>{http.get('http://127.0.0.1:8095/',r=>{console.log('Health HTTP',r.statusCode);s.close();process.exit(r.statusCode===200?0:1);});});"
+
+      - name: Execute Selenium E2E Test Suite
+        id: selenium_run
+        continue-on-error: true
+        env:
+          HEADLESS: 'true'
+          SELENIUM_PORT: '8095'
+          NODE_ENV: 'test'
+          ENABLE_TEST_FIXTURES: 'true'
+        run: node selenium-tests/run-all.js
+
+      - name: Generate GitHub Actions Job Summary
+        if: always()
+        run: |
+          echo "## Selenium Web E2E Test Summary" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "selenium-tests/reports/selenium-results.json" ]; then
+            node -e "
+              const r = require('./selenium-tests/reports/selenium-results.json');
+              const s = r.summary;
+              console.log('| Metric | Value |');
+              console.log('|---|---|');
+              console.log('| Total Discovered | ' + s.total + ' |');
+              console.log('| Passed | ' + s.passed + ' |');
+              console.log('| Failed | ' + s.failed + ' |');
+              console.log('| Skipped / Blocked | ' + (s.skipped + s.blocked) + ' |');
+              console.log('| Pass Rate | ' + s.passRate + '% |');
+            " >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No selenium-results.json found (execution aborted early)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Selenium Test Reports & Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-test-reports
+          path: |
+            selenium-tests/reports/selenium-test-report.xlsx
+            selenium-tests/reports/selenium-results.json
+            selenium-tests/reports/screenshots/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Cleanup Any Stray Server Processes
+        if: always()
+        run: pkill -f "scratch/serve.js" || true
+
+      - name: Fail Workflow on Selenium Test Failures
+        if: steps.selenium_run.outcome != 'success'
+        run: |
+          echo "Selenium E2E suite failed or recorded test failures. Inspect selenium-test-reports artifact."
+          exit 1

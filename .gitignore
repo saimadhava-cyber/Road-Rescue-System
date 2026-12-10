@@ -12,7 +12,22 @@ desktop.ini
 .vscode/
 .idea/
 
-# Node / Package managers (if introduced later)
+# Node / Package managers
 node_modules/
-package-lock.json
 npm-debug.log*
+
+# Backup & Binary Artifacts
+*.bak
+*.exe
+*.zip
+*.tar.gz
+
+# Sensitive Test & Scanner Raw Outputs + Generated Reports (kept as CI artifacts)
+security-tests/reports/
+selenium-tests/reports/
+appium-tests/reports/
+performance-tests/reports/
+Vulnerability Test Results/
+Test Reports/
+scratch/*.png
+scratch/*.jpg

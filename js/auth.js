@@ -1469,15 +1469,16 @@
         '</div>';
     }
 
-    function showProviderBannerSuccess(title, message) {
+    function showProviderBannerSuccess(title, message, allowTrustedHtml) {
       if (!bannerContainer) return;
+      var renderedMessage = allowTrustedHtml === true ? String(message || '') : escapeHtml(message);
       bannerContainer.innerHTML =
         '<div class="auth-notice-card" style="border-left-color: var(--color-success-500); background: rgba(34, 197, 94, 0.08); margin-bottom: var(--space-4);" role="status">' +
           '<div style="display: flex; gap: var(--space-2); align-items: center;">' +
             '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-success-400)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>' +
             '<div>' +
               '<strong style="color: var(--color-success-400); font-size: var(--text-xs); display: block; margin-bottom: 2px;">' + escapeHtml(title) + '</strong>' +
-              '<p style="font-size: var(--text-xs); color: var(--color-text-primary); margin: 0; line-height: 1.4;">' + message + '</p>' +
+              '<p style="font-size: var(--text-xs); color: var(--color-text-primary); margin: 0; line-height: 1.4;">' + renderedMessage + '</p>' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -1627,7 +1628,8 @@
 
             showProviderBannerSuccess(
               'Provider Verified',
-              'Welcome back, <strong>' + escapeHtml(businessName) + '</strong>. Opening provider dispatches console...'
+              'Welcome back, <strong>' + escapeHtml(businessName) + '</strong>. Opening provider dispatches console...',
+              true
             );
 
             if (window.RoadRescue.toast) {
@@ -2002,7 +2004,7 @@
     if (passwordInput && !passwordInput.dataset.attached) {
       passwordInput.dataset.attached = 'true';
       passwordInput.addEventListener('input', function () {
-        if (passwordInput.classList.contains('error') && passwordInput.value.length >= 6) {
+        if (passwordInput.classList.contains('error') && passwordInput.value.length >= 8) {
           setFieldSuccess(passwordInput, passwordError);
         }
       });
@@ -2109,8 +2111,8 @@
           setFieldError(passwordInput, passwordError, 'Password is required.');
           hasError = true;
           if (!firstInvalid) firstInvalid = passwordInput;
-        } else if (passVal.length < 6) {
-          setFieldError(passwordInput, passwordError, 'Password must be at least 6 characters.');
+        } else if (passVal.length < 8) {
+          setFieldError(passwordInput, passwordError, 'Password must be at least 8 characters.');
           hasError = true;
           if (!firstInvalid) firstInvalid = passwordInput;
         } else {
